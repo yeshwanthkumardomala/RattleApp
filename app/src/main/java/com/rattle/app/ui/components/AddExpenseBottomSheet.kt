@@ -73,6 +73,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.Manifest
+import android.content.pm.PackageManager
+import android.net.Uri
+import androidx.core.content.ContextCompat
 import com.rattle.app.data.local.WalletEntity
 import com.rattle.app.data.model.ExpenseCategory
 import com.rattle.app.ui.theme.BrassGold
@@ -107,7 +111,7 @@ fun AddExpenseBottomSheet(
     var selectedCategory by remember { mutableStateOf(ExpenseCategory.FOOD) }
 
     val defaultWallet = wallets.firstOrNull { it.isDefault } ?: wallets.firstOrNull()
-    var selectedWalletId by remember { mutableStateOf(defaultWallet?.id ?: 1L) }
+    var selectedWalletId by remember(defaultWallet) { mutableStateOf(defaultWallet?.id ?: 1L) }
     var noteText by remember { mutableStateOf("") }
     var isWalletMenuOpen by remember { mutableStateOf(false) }
     var isAmountError by remember { mutableStateOf(false) }
@@ -145,6 +149,26 @@ fun AddExpenseBottomSheet(
         }
     }
 
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            coroutineScope.launch {
+                isScanningReceipt = true
+                val parsed = ReceiptScannerHelper.scanReceiptUri(context, uri)
+                isScanningReceipt = false
+
+                if (parsed.amount != null) {
+                    amountText = String.format(Locale.US, "%.2f", parsed.amount)
+                    parsed.merchantName?.let { noteText = it }
+                    Toast.makeText(context, "Receipt scanned: $currencySymbol${parsed.amount}", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(context, "Could not find total amount on receipt", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicturePreview()
     ) { bitmap: Bitmap? ->
@@ -162,6 +186,21 @@ fun AddExpenseBottomSheet(
                     Toast.makeText(context, "Could not find total amount on receipt", Toast.LENGTH_LONG).show()
                 }
             }
+        }
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted: Boolean ->
+        if (isGranted) {
+            try {
+                cameraLauncher.launch(null)
+            } catch (e: Exception) {
+                galleryLauncher.launch("image/*")
+            }
+        } else {
+            Toast.makeText(context, "Camera permission needed. Opening gallery...", Toast.LENGTH_SHORT).show()
+            galleryLauncher.launch("image/*")
         }
     }
 
@@ -260,7 +299,17 @@ fun AddExpenseBottomSheet(
                     Spacer(modifier = Modifier.width(6.dp))
 
                     IconButton(
-                        onClick = { cameraLauncher.launch(null) },
+                        onClick = {
+                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                                try {
+                                    cameraLauncher.launch(null)
+                                } catch (_: Exception) {
+                                    galleryLauncher.launch("image/*")
+                                }
+                            } else {
+                                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                            }
+                        },
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)

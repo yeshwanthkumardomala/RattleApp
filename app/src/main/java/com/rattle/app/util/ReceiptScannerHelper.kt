@@ -1,6 +1,8 @@
 package com.rattle.app.util
 
+import android.content.Context
 import android.graphics.Bitmap
+import android.net.Uri
 import android.util.Log
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
@@ -9,7 +11,6 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.Locale
 import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 data class ParsedReceipt(
     val amount: Double?,
@@ -48,6 +49,41 @@ object ReceiptScannerHelper {
         } catch (e: Exception) {
             Log.e("ReceiptScanner", "OCR init failed", e)
             cleanup(recognizer, bitmap)
+            if (continuation.isActive) {
+                continuation.resume(ParsedReceipt(null, null, ""))
+            }
+        }
+    }
+
+    suspend fun scanReceiptUri(context: Context, uri: Uri): ParsedReceipt = suspendCancellableCoroutine { continuation ->
+        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        try {
+            val image = InputImage.fromFilePath(context, uri)
+            recognizer.process(image)
+                .addOnSuccessListener { visionText ->
+                    try {
+                        val parsed = extractReceiptDetails(visionText)
+                        if (continuation.isActive) {
+                            continuation.resume(parsed)
+                        }
+                    } catch (e: Exception) {
+                        if (continuation.isActive) {
+                            continuation.resume(ParsedReceipt(null, null, ""))
+                        }
+                    } finally {
+                        try { recognizer.close() } catch (_: Exception) {}
+                    }
+                }
+                .addOnFailureListener { e ->
+                    Log.e("ReceiptScanner", "OCR process failed on URI", e)
+                    try { recognizer.close() } catch (_: Exception) {}
+                    if (continuation.isActive) {
+                        continuation.resume(ParsedReceipt(null, null, ""))
+                    }
+                }
+        } catch (e: Exception) {
+            Log.e("ReceiptScanner", "OCR init failed on URI", e)
+            try { recognizer.close() } catch (_: Exception) {}
             if (continuation.isActive) {
                 continuation.resume(ParsedReceipt(null, null, ""))
             }

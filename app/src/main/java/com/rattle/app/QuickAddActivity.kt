@@ -204,6 +204,26 @@ private fun QuickAddScreen(
         }
     }
 
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: android.net.Uri? ->
+        if (uri != null) {
+            coroutineScope.launch {
+                isScanningReceipt = true
+                val parsed = ReceiptScannerHelper.scanReceiptUri(context, uri)
+                isScanningReceipt = false
+
+                if (parsed.amount != null) {
+                    amountText = String.format(Locale.US, "%.2f", parsed.amount)
+                    parsed.merchantName?.let { noteText = it }
+                    Toast.makeText(context, "Receipt scanned: $currency${parsed.amount}", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(context, "Could not find total amount on receipt", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicturePreview()
     ) { bitmap: Bitmap? ->
@@ -221,6 +241,21 @@ private fun QuickAddScreen(
                     Toast.makeText(context, "Could not find total amount on receipt", Toast.LENGTH_LONG).show()
                 }
             }
+        }
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted: Boolean ->
+        if (isGranted) {
+            try {
+                cameraLauncher.launch(null)
+            } catch (e: Exception) {
+                galleryLauncher.launch("image/*")
+            }
+        } else {
+            Toast.makeText(context, "Camera permission needed. Opening gallery...", Toast.LENGTH_SHORT).show()
+            galleryLauncher.launch("image/*")
         }
     }
 
@@ -343,7 +378,17 @@ private fun QuickAddScreen(
                         Spacer(modifier = Modifier.width(6.dp))
 
                         IconButton(
-                            onClick = { cameraLauncher.launch(null) },
+                            onClick = {
+                                if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                    try {
+                                        cameraLauncher.launch(null)
+                                    } catch (_: Exception) {
+                                        galleryLauncher.launch("image/*")
+                                    }
+                                } else {
+                                    cameraPermissionLauncher.launch(android.Manifest.permission.CAMERA)
+                                }
+                            },
                             modifier = Modifier
                                 .size(32.dp)
                                 .clip(CircleShape)

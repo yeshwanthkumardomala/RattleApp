@@ -187,7 +187,7 @@ fun SplashScreen(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "D.Y.K",
+                        text = "Yeshwanth Kumar",
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,

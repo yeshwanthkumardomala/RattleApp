@@ -139,7 +139,7 @@ cd RattleApp
 ## 📜 License
 
 ```
-Copyright 2026 D.Y.K
+Copyright 2026 Yeshwanth Kumar
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.

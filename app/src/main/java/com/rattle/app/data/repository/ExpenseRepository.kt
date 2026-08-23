@@ -132,10 +132,25 @@ class ExpenseRepository(private val context: Context) {
         val prevMonthSpend = expenseDao.getTotalSpentBetween(monthStart, monthEnd)
         val prevCatSpend = expenseDao.getCategorySpentBetween(category, monthStart, monthEnd)
 
+        // Ensure wallet exists in database to prevent foreign key failure
+        val validWalletId = if (walletId > 0 && walletDao.getWalletById(walletId) != null) {
+            walletId
+        } else {
+            val defaultWallet = walletDao.getDefaultWallet() ?: walletDao.getAllWallets().firstOrNull()
+            defaultWallet?.id ?: walletDao.insertWallet(
+                WalletEntity(
+                    name = "Cash",
+                    colorHex = "#D4AF37",
+                    isDefault = true,
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+        }
+
         val expense = ExpenseEntity(
             amount = amount,
             category = category,
-            walletId = walletId,
+            walletId = validWalletId,
             note = note,
             timestamp = timestamp,
             isSynced = false
@@ -143,19 +158,23 @@ class ExpenseRepository(private val context: Context) {
         val id = expenseDao.insertExpense(expense)
         val savedExpense = expense.copy(id = id)
 
-        SyncWorker.enqueueOneTimeSync(context)
+        try {
+            SyncWorker.enqueueOneTimeSync(context)
+        } catch (_: Exception) {}
 
         val newMonthSpend = prevMonthSpend + amount
         val newCatSpend = prevCatSpend + amount
         val alert = checkBudgetThresholds(prevMonthSpend, newMonthSpend, category, prevCatSpend, newCatSpend)
 
         if (alert != null) {
-            NotificationHelper.showBudgetAlert(
-                context = context,
-                title = alert.title,
-                message = alert.message,
-                notificationId = (id % 10000).toInt() + 100
-            )
+            try {
+                NotificationHelper.showBudgetAlert(
+                    context = context,
+                    title = alert.title,
+                    message = alert.message,
+                    notificationId = (id % 10000).toInt() + 100
+                )
+            } catch (_: Exception) {}
         }
 
         Pair(savedExpense, alert)

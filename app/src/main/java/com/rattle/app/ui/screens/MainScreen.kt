@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Timeline
@@ -74,9 +75,9 @@ import com.rattle.app.ui.viewmodel.SettingsViewModel
 import com.rattle.app.ui.viewmodel.TraceViewModel
 
 enum class NavigationTab(val title: String, val icon: ImageVector) {
-    DAYZERO("DayZero", Icons.Default.WbSunny),
-    TRACE("Trace", Icons.Default.Timeline),
+    EXPENSES("Expenses", Icons.AutoMirrored.Filled.ReceiptLong),
     MEMORY("Memory", Icons.AutoMirrored.Filled.MenuBook),
+    TRACE("Trace", Icons.Default.Timeline),
     SETTINGS("Settings", Icons.Default.Settings)
 }
 
@@ -89,7 +90,7 @@ fun MainScreen(
     settingsViewModel: SettingsViewModel = viewModel()
 ) {
     val context = LocalContext.current
-    var selectedTab by remember { mutableStateOf(NavigationTab.DAYZERO) }
+    var selectedTab by remember { mutableStateOf(NavigationTab.EXPENSES) }
 
     val userPrefs by ledgerViewModel.userPreferences.collectAsState()
     val isAddExpenseOpen by ledgerViewModel.isAddExpenseOpen.collectAsState()
@@ -185,7 +186,7 @@ fun MainScreen(
     Scaffold(
         containerColor = NavyDeep,
         floatingActionButton = {
-            if (selectedTab == NavigationTab.MEMORY || selectedTab == NavigationTab.DAYZERO) {
+            if (selectedTab == NavigationTab.EXPENSES || selectedTab == NavigationTab.MEMORY) {
                 FloatingActionButton(
                     onClick = { ledgerViewModel.openAddExpense() },
                     containerColor = BrassGold,
@@ -257,12 +258,9 @@ fun MainScreen(
                 .padding(innerPadding)
         ) {
             when (selectedTab) {
-                NavigationTab.DAYZERO -> DayZeroScreen(viewModel = dayZeroViewModel)
+                NavigationTab.EXPENSES -> LedgerScreen(viewModel = ledgerViewModel)
+                NavigationTab.MEMORY -> DayZeroScreen(viewModel = dayZeroViewModel)
                 NavigationTab.TRACE -> TraceScreen(viewModel = traceViewModel)
-                NavigationTab.MEMORY -> MemoryScreen(
-                    memoryViewModel = memoryViewModel,
-                    ledgerViewModel = ledgerViewModel
-                )
                 NavigationTab.SETTINGS -> SettingsScreen(viewModel = settingsViewModel)
             }
         }
