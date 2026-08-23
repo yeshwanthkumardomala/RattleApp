@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="quick_add_expense"
+        android:enabled="true"
+        android:icon="@drawable/ic_quick_add_shortcut"
+        android:shortcutShortLabel="@string/shortcut_quick_add_short"
+        android:shortcutLongLabel="@string/shortcut_quick_add_long"
+        android:shortcutDisabledMessage="@string/shortcut_quick_add_disabled">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.rattle.app"
+            android:targetClass="com.rattle.app.QuickAddActivity">
+            <extra android:name="trigger_source" android:value="launcher_shortcut" />
+        </intent>
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+</shortcuts>

@@ -1,0 +1,123 @@
+package com.rattle.app.data.preferences
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.rattle.app.data.model.GestureStyle
+import com.rattle.app.data.model.ShakeSensitivity
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import java.io.IOException
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "rattle_user_preferences")
+
+data class UserPreferences(
+    val currencySymbol: String,
+    val shakeSensitivity: ShakeSensitivity,
+    val gestureStyle: GestureStyle,
+    val shakeEnabled: Boolean,
+    val detectWhenScreenOff: Boolean,
+    val floatingBubbleEnabled: Boolean,
+    val googleSheetsUrl: String,
+    val selectedWalletFilterId: Long
+)
+
+class UserPreferencesRepository(private val context: Context) {
+
+    private object PreferencesKeys {
+        val CURRENCY_SYMBOL = stringPreferencesKey("currency_symbol")
+        val SHAKE_SENSITIVITY = stringPreferencesKey("shake_sensitivity")
+        val GESTURE_STYLE = stringPreferencesKey("gesture_style")
+        val SHAKE_ENABLED = booleanPreferencesKey("shake_enabled")
+        val DETECT_WHEN_SCREEN_OFF = booleanPreferencesKey("detect_when_screen_off")
+        val FLOATING_BUBBLE_ENABLED = booleanPreferencesKey("floating_bubble_enabled")
+        val GOOGLE_SHEETS_URL = stringPreferencesKey("google_sheets_url")
+        val SELECTED_WALLET_FILTER = longPreferencesKey("selected_wallet_filter_id")
+    }
+
+    val userPreferencesFlow: Flow<UserPreferences> = context.dataStore.data
+        .catch { exception ->
+            if (exception is IOException) {
+                emit(emptyPreferences())
+            } else {
+                throw exception
+            }
+        }
+        .map { preferences ->
+            val currency = preferences[PreferencesKeys.CURRENCY_SYMBOL] ?: "₹"
+            val sensitivityStr = preferences[PreferencesKeys.SHAKE_SENSITIVITY] ?: "MEDIUM"
+            val gestureStyleStr = preferences[PreferencesKeys.GESTURE_STYLE] ?: "DOUBLE_FLICK"
+            val shakeEnabled = preferences[PreferencesKeys.SHAKE_ENABLED] ?: true
+            val detectWhenScreenOff = preferences[PreferencesKeys.DETECT_WHEN_SCREEN_OFF] ?: false
+            val floatingBubble = preferences[PreferencesKeys.FLOATING_BUBBLE_ENABLED] ?: false
+            val defaultUrl = "https://script.google.com/macros/s/AKfycbwAvDm7BU1ffds5G8a0YwMJa9QncZGpUt_djsUY-R4ijkGBJYI1fYXgLtosdMY3pcNt/exec"
+            val sheetsUrl = preferences[PreferencesKeys.GOOGLE_SHEETS_URL] ?: defaultUrl
+            val walletFilter = preferences[PreferencesKeys.SELECTED_WALLET_FILTER] ?: -1L
+
+            UserPreferences(
+                currencySymbol = currency,
+                shakeSensitivity = ShakeSensitivity.fromName(sensitivityStr),
+                gestureStyle = GestureStyle.fromName(gestureStyleStr),
+                shakeEnabled = shakeEnabled,
+                detectWhenScreenOff = detectWhenScreenOff,
+                floatingBubbleEnabled = floatingBubble,
+                googleSheetsUrl = sheetsUrl,
+                selectedWalletFilterId = walletFilter
+            )
+        }
+
+    suspend fun updateCurrencySymbol(currency: String) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.CURRENCY_SYMBOL] = currency
+        }
+    }
+
+    suspend fun updateShakeSensitivity(sensitivity: ShakeSensitivity) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.SHAKE_SENSITIVITY] = sensitivity.name
+        }
+    }
+
+    suspend fun updateGestureStyle(style: GestureStyle) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.GESTURE_STYLE] = style.name
+        }
+    }
+
+    suspend fun updateShakeEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.SHAKE_ENABLED] = enabled
+        }
+    }
+
+    suspend fun updateDetectWhenScreenOff(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.DETECT_WHEN_SCREEN_OFF] = enabled
+        }
+    }
+
+    suspend fun updateFloatingBubbleEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.FLOATING_BUBBLE_ENABLED] = enabled
+        }
+    }
+
+    suspend fun updateGoogleSheetsUrl(url: String) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.GOOGLE_SHEETS_URL] = url
+        }
+    }
+
+    suspend fun updateSelectedWalletFilter(walletId: Long) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.SELECTED_WALLET_FILTER] = walletId
+        }
+    }
+}

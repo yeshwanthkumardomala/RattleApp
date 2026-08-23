@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Rattle</string>
+    <string name="shortcut_quick_add_short">Log Expense</string>
+    <string name="shortcut_quick_add_long">Quick Add Expense</string>
+    <string name="shortcut_quick_add_disabled">Quick Add is disabled</string>
+    <string name="widget_description">1-Tap Quick Expense Entry</string>
+</resources>

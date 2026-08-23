@@ -1,0 +1,249 @@
+package com.rattle.app.service
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import com.rattle.app.MainActivity
+import com.rattle.app.QuickAddActivity
+import com.rattle.app.data.preferences.UserPreferencesRepository
+import com.rattle.app.sensor.ShakeDetector
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+
+class ShakeService : Service() {
+
+    private var shakeDetector: ShakeDetector? = null
+    private val serviceScope = CoroutineScope(Dispatchers.Main + Job())
+    private lateinit var prefsRepo: UserPreferencesRepository
+    private var detectWhenScreenOff = false
+    private var isScreenOn = true
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    isScreenOn = false
+                    if (!detectWhenScreenOff) {
+                        shakeDetector?.unregister()
+                        Log.d("ShakeService", "Screen off: paused gesture sensor to preserve battery")
+                    }
+                }
+                Intent.ACTION_SCREEN_ON -> {
+                    isScreenOn = true
+                    shakeDetector?.register()
+                    Log.d("ShakeService", "Screen on: resumed gesture sensor")
+                }
+            }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        prefsRepo = UserPreferencesRepository(this)
+
+        createServiceNotificationChannel()
+        val notification = buildForegroundNotification()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+
+        shakeDetector = ShakeDetector(this) {
+            onGestureFlickOccurred()
+        }
+        shakeDetector?.register()
+
+        // Register screen state receiver
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        }
+        registerReceiver(screenReceiver, filter)
+
+        serviceScope.launch {
+            prefsRepo.userPreferencesFlow.collectLatest { prefs ->
+                detectWhenScreenOff = prefs.detectWhenScreenOff
+                shakeDetector?.setEnabled(prefs.shakeEnabled)
+                shakeDetector?.setSensitivity(prefs.shakeSensitivity)
+                shakeDetector?.setGestureStyle(prefs.gestureStyle)
+
+                if (prefs.shakeEnabled && (isScreenOn || detectWhenScreenOff)) {
+                    shakeDetector?.register()
+                } else {
+                    shakeDetector?.unregister()
+                }
+            }
+        }
+
+        Log.d("ShakeService", "ShakeService active with Direction-Reversal engine")
+    }
+
+    private fun onGestureFlickOccurred() {
+        Log.d("ShakeService", "Double-flick gesture detected! Opening QuickAddActivity")
+
+        val intent = Intent(this, QuickAddActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+            putExtra("trigger_source", "double_flick")
+        }
+
+        try {
+            startActivity(intent)
+        } catch (e: Exception) {
+            Log.e("ShakeService", "Direct activity start failed, launching high-priority notification", e)
+            showQuickAddNotification()
+        }
+    }
+
+    private fun showQuickAddNotification() {
+        val quickIntent = Intent(this, QuickAddActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            201,
+            quickIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_input_add)
+            .setContentTitle("Double-Flick Detected! ⚡")
+            .setContentText("Tap to record your expense")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setFullScreenIntent(pendingIntent, true)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .build()
+
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.notify(QUICK_ADD_NOTIF_ID, notification)
+    }
+
+    private fun createServiceNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Shake Detection Service",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Listens for wrist flick gestures to record expenses"
+                setShowBadge(false)
+            }
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.createNotificationChannel(channel)
+        }
+    }
+
+    private fun buildForegroundNotification(): Notification {
+        val openAppIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            openAppIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        val quickAddIntent = Intent(this, QuickAddActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val quickAddPendingIntent = PendingIntent.getActivity(
+            this,
+            1,
+            quickAddIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_menu_edit)
+            .setContentTitle("Rattle Double-Flick Active")
+            .setContentText("Double-flick wrist anytime to log an expense")
+            .setContentIntent(pendingIntent)
+            .addAction(
+                android.R.drawable.ic_input_add,
+                "+ Add Expense",
+                quickAddPendingIntent
+            )
+            .setOngoing(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        return START_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        val restartIntent = Intent(applicationContext, ShakeService::class.java)
+        val restartPendingIntent = PendingIntent.getService(
+            applicationContext,
+            999,
+            restartIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT
+        )
+        val alarmManager = getSystemService(Context.ALARM_SERVICE) as? android.app.AlarmManager
+        alarmManager?.set(
+            android.app.AlarmManager.RTC,
+            System.currentTimeMillis() + 1000,
+            restartPendingIntent
+        )
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        try {
+            unregisterReceiver(screenReceiver)
+        } catch (_: Exception) {}
+        shakeDetector?.unregister()
+        serviceScope.cancel()
+        Log.d("ShakeService", "ShakeService destroyed")
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        private const val CHANNEL_ID = "rattle_shake_service_channel"
+        private const val NOTIFICATION_ID = 1001
+        private const val QUICK_ADD_NOTIF_ID = 1002
+
+        fun start(context: Context) {
+            val intent = Intent(context, ShakeService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
+        }
+
+        fun stop(context: Context) {
+            val intent = Intent(context, ShakeService::class.java)
+            context.stopService(intent)
+        }
+    }
+}
