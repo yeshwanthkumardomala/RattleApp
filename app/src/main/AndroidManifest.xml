@@ -87,6 +87,14 @@
         </receiver>
 
         <receiver
+            android:name=".receiver.SyncActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.rattle.app.action.ACCEPT_SYNC" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".receiver.BootReceiver"
             android:enabled="true"
             android:exported="true">

@@ -84,6 +84,18 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setWakeWordEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setWakeWordEnabled(enabled)
+        }
+    }
+
+    fun setEveningSyncReminderEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setEveningSyncReminderEnabled(enabled)
+        }
+    }
+
     fun setGoogleSheetsUrl(url: String) {
         viewModelScope.launch {
             repository.setGoogleSheetsUrl(url)

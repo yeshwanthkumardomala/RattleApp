@@ -21,11 +21,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AutoGraph
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -47,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -57,41 +57,52 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rattle.app.sensor.ShakeDetector
+import com.rattle.app.sync.EveningSyncWorker
 import com.rattle.app.ui.components.AddExpenseBottomSheet
 import com.rattle.app.ui.theme.AlertAmber
 import com.rattle.app.ui.theme.BrassGold
-import com.rattle.app.ui.theme.BrassGoldDark
 import com.rattle.app.ui.theme.BrassGoldLight
 import com.rattle.app.ui.theme.ExpenseRed
-import com.rattle.app.ui.theme.NavyCard
 import com.rattle.app.ui.theme.NavyCardBorder
 import com.rattle.app.ui.theme.NavyDeep
 import com.rattle.app.ui.theme.NavySurface
 import com.rattle.app.ui.theme.PaperCream
-import com.rattle.app.ui.viewmodel.InsightsViewModel
+import com.rattle.app.ui.viewmodel.DayZeroViewModel
 import com.rattle.app.ui.viewmodel.LedgerViewModel
+import com.rattle.app.ui.viewmodel.MemoryViewModel
 import com.rattle.app.ui.viewmodel.SettingsViewModel
+import com.rattle.app.ui.viewmodel.TraceViewModel
 
 enum class NavigationTab(val title: String, val icon: ImageVector) {
-    LEDGER("Ledger", Icons.AutoMirrored.Filled.ReceiptLong),
-    INSIGHTS("Insights", Icons.Default.AutoGraph),
+    DAYZERO("DayZero", Icons.Default.WbSunny),
+    TRACE("Trace", Icons.Default.Timeline),
+    MEMORY("Memory", Icons.AutoMirrored.Filled.MenuBook),
     SETTINGS("Settings", Icons.Default.Settings)
 }
 
 @Composable
 fun MainScreen(
+    dayZeroViewModel: DayZeroViewModel = viewModel(),
+    traceViewModel: TraceViewModel = viewModel(),
+    memoryViewModel: MemoryViewModel = viewModel(),
     ledgerViewModel: LedgerViewModel = viewModel(),
-    insightsViewModel: InsightsViewModel = viewModel(),
     settingsViewModel: SettingsViewModel = viewModel()
 ) {
     val context = LocalContext.current
-    var selectedTab by remember { mutableStateOf(NavigationTab.LEDGER) }
+    var selectedTab by remember { mutableStateOf(NavigationTab.DAYZERO) }
 
     val userPrefs by ledgerViewModel.userPreferences.collectAsState()
     val isAddExpenseOpen by ledgerViewModel.isAddExpenseOpen.collectAsState()
     val budgetAlert by ledgerViewModel.budgetAlert.collectAsState()
     val wallets by ledgerViewModel.wallets.collectAsState()
     val currency = userPrefs?.currencySymbol ?: "₹"
+
+    // Schedule daily 8:00 PM sync reminder
+    LaunchedEffect(userPrefs?.eveningSyncReminderEnabled) {
+        if (userPrefs?.eveningSyncReminderEnabled != false) {
+            EveningSyncWorker.scheduleDaily8PMSync(context)
+        }
+    }
 
     // Shake detector setup
     val shakeDetector = remember {
@@ -174,21 +185,23 @@ fun MainScreen(
     Scaffold(
         containerColor = NavyDeep,
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { ledgerViewModel.openAddExpense() },
-                containerColor = BrassGold,
-                contentColor = NavyDeep,
-                shape = CircleShape,
-                modifier = Modifier
-                    .size(58.dp)
-                    .shadow(12.dp, CircleShape)
-                    .border(2.dp, BrassGoldLight, CircleShape)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "Add Expense",
-                    modifier = Modifier.size(28.dp)
-                )
+            if (selectedTab == NavigationTab.MEMORY || selectedTab == NavigationTab.DAYZERO) {
+                FloatingActionButton(
+                    onClick = { ledgerViewModel.openAddExpense() },
+                    containerColor = BrassGold,
+                    contentColor = NavyDeep,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .size(54.dp)
+                        .shadow(10.dp, CircleShape)
+                        .border(1.5.dp, BrassGoldLight, CircleShape)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Quick Add Expense",
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
             }
         },
         bottomBar = {
@@ -202,7 +215,7 @@ fun MainScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceAround,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -215,19 +228,19 @@ fun MainScreen(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable { selectedTab = tab }
-                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Icon(
                                 imageVector = tab.icon,
                                 contentDescription = tab.title,
                                 tint = iconColor,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = tab.title,
-                                fontSize = 11.sp,
+                                fontSize = 10.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                 color = textColor
@@ -244,8 +257,12 @@ fun MainScreen(
                 .padding(innerPadding)
         ) {
             when (selectedTab) {
-                NavigationTab.LEDGER -> LedgerScreen(viewModel = ledgerViewModel)
-                NavigationTab.INSIGHTS -> InsightsScreen(viewModel = insightsViewModel)
+                NavigationTab.DAYZERO -> DayZeroScreen(viewModel = dayZeroViewModel)
+                NavigationTab.TRACE -> TraceScreen(viewModel = traceViewModel)
+                NavigationTab.MEMORY -> MemoryScreen(
+                    memoryViewModel = memoryViewModel,
+                    ledgerViewModel = ledgerViewModel
+                )
                 NavigationTab.SETTINGS -> SettingsScreen(viewModel = settingsViewModel)
             }
         }

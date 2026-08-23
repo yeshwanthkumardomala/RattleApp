@@ -49,6 +49,9 @@ interface ExpenseDao {
     @Query("SELECT COUNT(*) FROM expenses WHERE is_synced = 0")
     fun getUnsyncedCountFlow(): Flow<Int>
 
+    @Query("SELECT COUNT(*) FROM expenses WHERE is_synced = 0")
+    suspend fun getUnsyncedCount(): Int
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExpense(expense: ExpenseEntity): Long
 

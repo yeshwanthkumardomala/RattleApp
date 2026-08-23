@@ -25,6 +25,8 @@ data class UserPreferences(
     val shakeEnabled: Boolean,
     val detectWhenScreenOff: Boolean,
     val floatingBubbleEnabled: Boolean,
+    val wakeWordEnabled: Boolean,
+    val eveningSyncReminderEnabled: Boolean,
     val googleSheetsUrl: String,
     val selectedWalletFilterId: Long
 )
@@ -38,6 +40,8 @@ class UserPreferencesRepository(private val context: Context) {
         val SHAKE_ENABLED = booleanPreferencesKey("shake_enabled")
         val DETECT_WHEN_SCREEN_OFF = booleanPreferencesKey("detect_when_screen_off")
         val FLOATING_BUBBLE_ENABLED = booleanPreferencesKey("floating_bubble_enabled")
+        val WAKE_WORD_ENABLED = booleanPreferencesKey("wake_word_enabled")
+        val EVENING_SYNC_REMINDER = booleanPreferencesKey("evening_sync_reminder_enabled")
         val GOOGLE_SHEETS_URL = stringPreferencesKey("google_sheets_url")
         val SELECTED_WALLET_FILTER = longPreferencesKey("selected_wallet_filter_id")
     }
@@ -57,6 +61,8 @@ class UserPreferencesRepository(private val context: Context) {
             val shakeEnabled = preferences[PreferencesKeys.SHAKE_ENABLED] ?: true
             val detectWhenScreenOff = preferences[PreferencesKeys.DETECT_WHEN_SCREEN_OFF] ?: false
             val floatingBubble = preferences[PreferencesKeys.FLOATING_BUBBLE_ENABLED] ?: false
+            val wakeWord = preferences[PreferencesKeys.WAKE_WORD_ENABLED] ?: false
+            val eveningSync = preferences[PreferencesKeys.EVENING_SYNC_REMINDER] ?: true
             val defaultUrl = "https://script.google.com/macros/s/AKfycbwAvDm7BU1ffds5G8a0YwMJa9QncZGpUt_djsUY-R4ijkGBJYI1fYXgLtosdMY3pcNt/exec"
             val sheetsUrl = preferences[PreferencesKeys.GOOGLE_SHEETS_URL] ?: defaultUrl
             val walletFilter = preferences[PreferencesKeys.SELECTED_WALLET_FILTER] ?: -1L
@@ -68,6 +74,8 @@ class UserPreferencesRepository(private val context: Context) {
                 shakeEnabled = shakeEnabled,
                 detectWhenScreenOff = detectWhenScreenOff,
                 floatingBubbleEnabled = floatingBubble,
+                wakeWordEnabled = wakeWord,
+                eveningSyncReminderEnabled = eveningSync,
                 googleSheetsUrl = sheetsUrl,
                 selectedWalletFilterId = walletFilter
             )
@@ -106,6 +114,18 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun updateFloatingBubbleEnabled(enabled: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[PreferencesKeys.FLOATING_BUBBLE_ENABLED] = enabled
+        }
+    }
+
+    suspend fun updateWakeWordEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.WAKE_WORD_ENABLED] = enabled
+        }
+    }
+
+    suspend fun updateEveningSyncReminderEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.EVENING_SYNC_REMINDER] = enabled
         }
     }
 

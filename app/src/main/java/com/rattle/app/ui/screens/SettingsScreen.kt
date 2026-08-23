@@ -728,6 +728,43 @@ fun SettingsScreen(
 
                         Spacer(modifier = Modifier.height(10.dp))
 
+                        // Voice Wake-Word Toggle
+                        val wakeWordEnabled = userPrefs?.wakeWordEnabled ?: false
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Voice Wake-Word (\"Hey Rattle\")",
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp,
+                                    color = PaperCream
+                                )
+                                Text(
+                                    text = "Acoustic VAD energy gating (0% idle CPU)",
+                                    fontSize = 10.sp,
+                                    color = Color(0xFF94A3B8)
+                                )
+                            }
+
+                            Switch(
+                                checked = wakeWordEnabled,
+                                onCheckedChange = { enabled ->
+                                    viewModel.setWakeWordEnabled(enabled)
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = NavyDeep,
+                                    checkedTrackColor = BrassGold,
+                                    uncheckedThumbColor = Color(0xFF94A3B8),
+                                    uncheckedTrackColor = NavyCard
+                                )
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
                         SettingsActionRow(
                             icon = Icons.Default.Widgets,
                             title = "Home Screen Widget (1-Tap)",
@@ -802,6 +839,43 @@ fun SettingsScreen(
                             ),
                             modifier = Modifier.fillMaxWidth()
                         )
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Daily 8:00 PM Sync Notification Toggle
+                        val eveningSyncEnabled = userPrefs?.eveningSyncReminderEnabled ?: true
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Daily 8:00 PM Sync Reminder",
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp,
+                                    color = PaperCream
+                                )
+                                Text(
+                                    text = "Notification with 1-tap 'Accept & Sync' action",
+                                    fontSize = 10.sp,
+                                    color = Color(0xFF94A3B8)
+                                )
+                            }
+
+                            Switch(
+                                checked = eveningSyncEnabled,
+                                onCheckedChange = { enabled ->
+                                    viewModel.setEveningSyncReminderEnabled(enabled)
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = NavyDeep,
+                                    checkedTrackColor = BrassGold,
+                                    uncheckedThumbColor = Color(0xFF94A3B8),
+                                    uncheckedTrackColor = NavyCard
+                                )
+                            )
+                        }
 
                         Spacer(modifier = Modifier.height(10.dp))
 

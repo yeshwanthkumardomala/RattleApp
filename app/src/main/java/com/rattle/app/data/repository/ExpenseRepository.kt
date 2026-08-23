@@ -287,6 +287,8 @@ class ExpenseRepository(private val context: Context) {
     suspend fun setShakeEnabled(enabled: Boolean) = preferencesRepository.updateShakeEnabled(enabled)
     suspend fun setDetectWhenScreenOff(enabled: Boolean) = preferencesRepository.updateDetectWhenScreenOff(enabled)
     suspend fun setFloatingBubbleEnabled(enabled: Boolean) = preferencesRepository.updateFloatingBubbleEnabled(enabled)
+    suspend fun setWakeWordEnabled(enabled: Boolean) = preferencesRepository.updateWakeWordEnabled(enabled)
+    suspend fun setEveningSyncReminderEnabled(enabled: Boolean) = preferencesRepository.updateEveningSyncReminderEnabled(enabled)
     suspend fun setGoogleSheetsUrl(url: String) = preferencesRepository.updateGoogleSheetsUrl(url)
     suspend fun setSelectedWalletFilter(walletId: Long) = preferencesRepository.updateSelectedWalletFilter(walletId)
 

@@ -17,7 +17,10 @@ import androidx.core.app.NotificationCompat
 import com.rattle.app.MainActivity
 import com.rattle.app.QuickAddActivity
 import com.rattle.app.data.preferences.UserPreferencesRepository
+import com.rattle.app.data.repository.ActivityRepository
 import com.rattle.app.sensor.ShakeDetector
+import com.rattle.app.sensor.WakeWordDetector
+import android.widget.Toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -28,24 +31,31 @@ import kotlinx.coroutines.launch
 class ShakeService : Service() {
 
     private var shakeDetector: ShakeDetector? = null
+    private var wakeWordDetector: WakeWordDetector? = null
     private val serviceScope = CoroutineScope(Dispatchers.Main + Job())
     private lateinit var prefsRepo: UserPreferencesRepository
+    private lateinit var activityRepository: ActivityRepository
     private var detectWhenScreenOff = false
     private var isScreenOn = true
+    private var wakeWordEnabled = false
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
                     isScreenOn = false
+                    wakeWordDetector?.stopListening()
                     if (!detectWhenScreenOff) {
                         shakeDetector?.unregister()
-                        Log.d("ShakeService", "Screen off: paused gesture sensor to preserve battery")
+                        Log.d("ShakeService", "Screen off: paused gesture & voice sensors to preserve battery")
                     }
                 }
                 Intent.ACTION_SCREEN_ON -> {
                     isScreenOn = true
                     shakeDetector?.register()
+                    if (wakeWordEnabled) {
+                        wakeWordDetector?.startListening()
+                    }
                     Log.d("ShakeService", "Screen on: resumed gesture sensor")
                 }
             }
@@ -55,6 +65,7 @@ class ShakeService : Service() {
     override fun onCreate() {
         super.onCreate()
         prefsRepo = UserPreferencesRepository(this)
+        activityRepository = ActivityRepository(this)
 
         createServiceNotificationChannel()
         val notification = buildForegroundNotification()
@@ -74,6 +85,17 @@ class ShakeService : Service() {
         }
         shakeDetector?.register()
 
+        wakeWordDetector = WakeWordDetector(this) { spokenCommand ->
+            serviceScope.launch {
+                val classified = activityRepository.captureUniversalInput(spokenCommand)
+                Toast.makeText(
+                    applicationContext,
+                    "Logged: ${classified.cleanContent}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+
         // Register screen state receiver
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
@@ -84,6 +106,8 @@ class ShakeService : Service() {
         serviceScope.launch {
             prefsRepo.userPreferencesFlow.collectLatest { prefs ->
                 detectWhenScreenOff = prefs.detectWhenScreenOff
+                wakeWordEnabled = prefs.wakeWordEnabled
+
                 shakeDetector?.setEnabled(prefs.shakeEnabled)
                 shakeDetector?.setSensitivity(prefs.shakeSensitivity)
                 shakeDetector?.setGestureStyle(prefs.gestureStyle)
@@ -93,10 +117,16 @@ class ShakeService : Service() {
                 } else {
                     shakeDetector?.unregister()
                 }
+
+                if (wakeWordEnabled && isScreenOn) {
+                    wakeWordDetector?.setEnabled(true)
+                } else {
+                    wakeWordDetector?.setEnabled(false)
+                }
             }
         }
 
-        Log.d("ShakeService", "ShakeService active with Direction-Reversal engine")
+        Log.d("ShakeService", "ShakeService active with Direction-Reversal & Voice engine")
     }
 
     private fun onGestureFlickOccurred() {
@@ -221,6 +251,7 @@ class ShakeService : Service() {
             unregisterReceiver(screenReceiver)
         } catch (_: Exception) {}
         shakeDetector?.unregister()
+        wakeWordDetector?.stopListening()
         serviceScope.cancel()
         Log.d("ShakeService", "ShakeService destroyed")
     }

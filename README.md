@@ -1,4 +1,4 @@
-# ⚡ Rattle — Native Offline Personal Expense Tracker
+# ⚡ Rattle — Private Memory, Activity Logger & Offline Ledger
 
 <div align="center">
 
@@ -10,7 +10,7 @@
  |_| \_\__,_|\__|\__|_|\___|
 ```
 
-**Ultra-Fast • 100% Offline-First • Multi-Trigger Instant Access • Zero Ads & 0 Trackers**
+**«Capture effortlessly. Organize automatically. Keep everything on the phone.»**
 
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.0-blue.svg?logo=kotlin)](https://kotlinlang.org)
 [![Android](https://img.shields.io/badge/Android-API%2026%20to%2034-green.svg?logo=android)](https://developer.android.com)
@@ -22,93 +22,89 @@
 
 ---
 
-## 🧭 Overview
+## 🧭 Core Identity & Privacy First
 
-**Rattle** is a native, distraction-free Android personal expense tracking app designed with a vintage **Navy & Brass Gold** ledger aesthetic. Built from the ground up for instantaneous expense logging, Rattle eliminates the friction of traditional finance apps.
+**Rattle** is a private, local-first personal memory, project trace, and activity logger with a vintage **Navy & Brass Gold** aesthetic. 
 
-### 🌟 Core Design Tenets
-* **⚡ 1-Second Logging**: Log expenses anywhere without unlocking or navigating complex menus.
-* **🔒 100% Offline-First & Private**: Your financial data never touches third-party SaaS servers.
-* **📊 Direct Google Sheets Sync**: Background sync directly from your phone to your personal Google Sheet via Google Apps Script.
-* **🪶 Ultra-Lightweight**: 0.0% background battery draw with smart screen-state power pausing, and native ABI packaging filters.
+### 🔒 Non-Negotiable Privacy Guarantees
+* **100% On-Device**: Zero mandatory cloud accounts, zero third-party databases, zero tracking analytics, zero remote AI APIs.
+* **Completely Usable Offline**: Functions fully with Wi-Fi and Cellular Data turned off.
+* **Temporary Voice Processing**: Voice commands are processed locally and discarded immediately.
+* **Explicit User Control**: Backups and sync are strictly opt-in and user-directed.
 
 ---
 
-## 🚀 6 Ways to Trigger Quick Add
+## 🏛️ Master System Architecture
 
-Log transactions with zero latency through any of these 6 access methods:
-
-```mermaid
-graph TD
-    T1[1. Wrist Double-Flick Gesture] --> QA[⚡ Quick Add Modal / Dialog]
-    T2[2. Quick Settings Shade Tile] --> QA
-    T3[3. Home Screen Widget] --> QA
-    T4[4. App Launcher Shortcut] --> QA
-    T5[5. Status Bar Action Button] --> QA
-    T6[6. Floating Action Bubble] --> QA
-
-    QA --> DB[(Local Room Database)]
-    DB --> WM[WorkManager Background Sync]
-    WM --> GS[Your Private Google Sheet]
+```
+RATTLE
+│
+├── 1. DAYZERO
+│   ├── Clean Morning Slate ("Good morning. What are you working on?")
+│   ├── Today Session (Live Project Timer: "XT Plotter ● Working 00:42:18")
+│   ├── Universal Capture (Voice & Text local semantic classifier)
+│   ├── Reverse To-Do ("What did you accomplish?")
+│   └── Close Day (Evening review & workspace archive)
+│
+├── 2. TRACE
+│   ├── Project Timelines (Milestones, stage progression & status)
+│   └── Life Changelog ("Git commits for your real life")
+│
+├── 3. MEMORY
+│   ├── Universal Local Search (Offline query across all history)
+│   ├── Micro-Journal (Dated thoughts & checkable voice tasks)
+│   ├── Offline Expense Ledger (Multi-wallets & budgets)
+│   └── 1-Tap Markdown Export (.md notes backup)
+│
+└── 4. SETTINGS & TRIGGERS
+    ├── Low-Power Voice Wake-Word ("Hey Rattle" with 0% idle CPU)
+    ├── Daily 8:00 PM Sync Notification (1-tap "Accept & Sync")
+    └── Multi-Channel Triggers (Widget, Quick Tile, Bubble, Shortcuts)
 ```
 
-1. **⚡ Wrist Double-Flick Gesture**:
-   * Flick your wrist twice firmly (like checking your watch twice).
-   * Direction-Reversal wave analysis filters out walking, running, or pocket motions.
+---
+
+## 🚀 6 Multi-Channel Capture Triggers
+
+1. **🎙️ Voice Wake-Word ("Hey Rattle")**:
+   * Uses low-power acoustic energy gating (VAD) on native `AudioRecord` (16kHz PCM).
+   * Conversational threshold activates on-device recognition with zero cloud footprint.
+   * Single-shot (*"Hey Rattle, spent 250 on lunch"*) or two-step (*"Hey Rattle"* $\rightarrow$ haptic tick $\rightarrow$ *"Listening..."*).
 2. **📲 Quick Settings Shade Tile**:
-   * Pull down the Android notification shade from any screen/game and tap **"Quick Add"**.
+   * Pull down the Android notification shade from any app/screen $\rightarrow$ tap **"Quick Add"**.
 3. **📌 Home Screen 1-Tap Widget**:
-   * Place the vintage brass & navy gold widget on your home screen for immediate 1-tap entry.
+   * Vintage navy & brass gold home screen widget for 1-tap capture.
 4. **🚀 App Launcher Shortcut**:
-   * Long-press the Rattle app icon on your home screen $\rightarrow$ tap **"+ Log Expense"** (or pin it to your desktop).
+   * Long-press the Rattle app icon $\rightarrow$ tap **"+ Log Expense"** (or pin it to your home screen).
 5. **🔔 Status Bar Quick Action**:
-   * Swipe down your notification shade and tap **"+ Add Expense"** on the silent persistent notification.
+   * Persistent notification with 1-tap **"+ Add Expense"** action.
 6. **🔘 Floating Action Bubble**:
-   * Enable the optional floating coin button that stays draggable over any active app.
+   * Optional draggable coin overlay button over active apps.
 
 ---
 
-## ✨ Features
+## 🧠 Local Intelligence & Universal Capture
 
-### 🧮 1. Smart In-Line Math Evaluator
-Type arithmetic expressions like `120+45*2` or `500-120` directly into the amount field. Rattle computes the exact total in real time with zero keystroke delay.
+Rattle classifies spoken and typed natural language locally:
 
-### 🎙️ 2. Voice-to-Expense Parser
-Tap the microphone and say:
-* *"Coffee 120 from HDFC"*
-* *"Lunch 350 cash with friends"*
-* *"Groceries 1200 credit card"*
-Rattle intelligently extracts the amount, matching category, and target wallet.
-
-### 📷 3. On-Device Receipt OCR Scanner
-Snap a photo of any receipt. Rattle uses on-device Google ML Kit OCR to automatically detect and extract total amounts and merchant names with 0 cloud processing.
-
-### 💼 4. Multi-Wallet & Account Tracking
-Manage separate accounts (Cash, Bank, UPI, Credit Cards) with dedicated balances, custom color badges, and default account assignments.
-
-### 🎯 5. Category Budgets & Smart Alerts
-Set monthly limits per category or overall. Receive proactive notifications when reaching 80% and 100% of your budget limits.
-
-### ☁️ 6. Private Google Sheets Sync
-POSTs transaction records directly to your own Google Sheet using a lightweight Google Apps Script webhook. No middleware, no subscriptions, 100% user-owned.
-
-### 💾 7. Export & Backup
-* **CSV Export**: Standard spreadsheet format ready to share.
-* **Full JSON Backup & Restore**: Complete atomic database export and import.
+| Spoken / Typed Input | Classification | Result in Rattle |
+|---|---|---|
+| *"Finished motor calibration"* | `ACCOMPLISHMENT` | Recorded in Reverse To-Do under active project |
+| *"Need to test the camera"* | `TASK` | Saved with interactive circular checkbox |
+| *"New idea: automatic pen changing"* | `IDEA` | Stored in ideas stream |
+| *"I'm working on the XT Plotter today"* | `START_SESSION` | Starts live project working timer |
+| *"Bought new stepper motor for 450"* | `EXPENSE` | Logged into offline Expense Ledger |
+| *"Today I finished my robot project"* | `JOURNAL` | Saved to dated Micro-Journal |
+| *"Milestone: first drawing"* | `MILESTONE` | Added to project trace timeline |
 
 ---
 
-## 🛠️ Brand Setup & Battery Optimization
+## ⏰ Daily Evening 8:00 PM Sync & Google Sheets
 
-To ensure gesture detection works smoothly in deep sleep on various Android OEM skins:
-
-| Phone Brand | Recommended Settings |
-|---|---|
-| **Samsung (OneUI)** | Settings $\rightarrow$ Battery $\rightarrow$ Background usage limits $\rightarrow$ Never sleeping apps $\rightarrow$ Add Rattle |
-| **Xiaomi / Redmi / POCO** | App Info $\rightarrow$ Enable Autostart $\rightarrow$ Battery Saver: No Restrictions $\rightarrow$ Other Permissions: Display pop-up windows |
-| **OnePlus / OPPO / Realme** | App Info $\rightarrow$ Battery Usage $\rightarrow$ Allow background activity & Allow auto-launch |
-| **Vivo / iQOO** | Settings $\rightarrow$ Battery $\rightarrow$ High background power consumption $\rightarrow$ Allow Rattle |
-| **Google Pixel / Motorola** | App Info $\rightarrow$ App Battery Usage $\rightarrow$ Select Unrestricted |
+* At **8:00 PM** daily, Rattle posts a notification: `Evening Ledger Sync • 8:00 PM ⚡`.
+* Tapping **`[Accept & Sync]`** automatically updates both tabs in your private Google Sheet:
+  * **`Rattle Expenses`** (Transactions ledger)
+  * **`Rattle Journal`** (Accomplishments, thoughts, and tasks)
 
 ---
 
@@ -125,35 +121,16 @@ To ensure gesture detection works smoothly in deep sleep on various Android OEM 
 
 ---
 
-## 🏗️ Architecture & Tech Stack
+## 🔨 Building & Testing from Source
 
-* **Language**: Kotlin 2.0.0
-* **UI**: Jetpack Compose + Material 3
-* **Database**: Room Database 2.6 with Kotlin KSP
-* **Async & State**: Kotlin Coroutines & StateFlow
-* **Background Tasks**: Android WorkManager 2.9
-* **Preferences**: Jetpack DataStore Preferences
-* **OCR**: Google ML Kit Text Recognition (On-device)
-* **Networking**: OkHttp 4.12
-* **Architecture**: Clean MVVM + Repository Pattern
-
----
-
-## 🔨 Building from Source
-
-### Prerequisites
-* JDK 17
-* Android SDK 34 (Android 14)
-
-### Clone & Build
 ```bash
 git clone https://github.com/yeshwanthkumardomala/RattleApp.git
 cd RattleApp
 
-# Run unit tests
+# Run automated tests
 ./gradlew test
 
-# Build debug APK
+# Assemble release-ready debug APK
 ./gradlew assembleDebug
 ```
 

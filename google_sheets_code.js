@@ -1,6 +1,6 @@
 /**
  * ==============================================================================
- * 📜 RATTLE EXPENSE TRACKER - GOOGLE APPS SCRIPT WEBHOOK TEMPLATE
+ * 📜 RATTLE EXPENSE TRACKER & MICRO-JOURNAL - GOOGLE APPS SCRIPT WEBHOOK TEMPLATE
  * ==============================================================================
  * 
  * 🚀 Setup Instructions (Takes 60 seconds):
@@ -23,7 +23,7 @@
 function doGet(e) {
   return ContentService.createTextOutput(JSON.stringify({
     status: "success",
-    message: "Rattle Expense Sync Webhook is live and ready to receive transactions!",
+    message: "Rattle Dual-Tab Webhook (Expenses + Journal) is live and ready!",
     timestamp: new Date().toISOString()
   })).setMimeType(ContentService.MimeType.JSON);
 }
@@ -36,25 +36,33 @@ function doPost(e) {
   try {
     var rawData = e.postData.contents;
     var data = JSON.parse(rawData);
-    var sheet = getOrCreateExpensesSheet();
-
     var entriesAdded = 0;
 
     if (data.expenses && Array.isArray(data.expenses)) {
-      // Batch sync from background worker
+      var expenseSheet = getOrCreateExpensesSheet();
       for (var i = 0; i < data.expenses.length; i++) {
-        appendExpenseRow(sheet, data.expenses[i]);
+        appendExpenseRow(expenseSheet, data.expenses[i]);
+        entriesAdded++;
+      }
+    } else if (data.journal && Array.isArray(data.journal)) {
+      var journalSheet = getOrCreateJournalSheet();
+      for (var j = 0; j < data.journal.length; j++) {
+        appendJournalRow(journalSheet, data.journal[j]);
         entriesAdded++;
       }
     } else if (data.amount !== undefined) {
-      // Single instant transaction POST
-      appendExpenseRow(sheet, data);
+      var singleExpenseSheet = getOrCreateExpensesSheet();
+      appendExpenseRow(singleExpenseSheet, data);
+      entriesAdded = 1;
+    } else if (data.content !== undefined) {
+      var singleJournalSheet = getOrCreateJournalSheet();
+      appendJournalRow(singleJournalSheet, data);
       entriesAdded = 1;
     }
 
     return ContentService.createTextOutput(JSON.stringify({
       status: "success",
-      message: "Successfully recorded " + entriesAdded + " transaction(s)",
+      message: "Successfully recorded " + entriesAdded + " item(s)",
       count: entriesAdded,
       timestamp: new Date().toISOString()
     })).setMimeType(ContentService.MimeType.JSON);
@@ -73,8 +81,6 @@ function doPost(e) {
 function appendExpenseRow(sheet, item) {
   var dateStr = item.date || item.createdAt || new Date().toISOString();
   var parsedDate = new Date(dateStr);
-  
-  // Format readable date and time
   var formattedDate = Utilities.formatDate(parsedDate, Session.getScriptTimeZone(), "yyyy-MM-dd");
   var formattedTime = Utilities.formatDate(parsedDate, Session.getScriptTimeZone(), "HH:mm:ss");
 
@@ -84,15 +90,21 @@ function appendExpenseRow(sheet, item) {
   var note = item.note || "";
   var id = item.id ? item.id.toString() : "";
 
-  sheet.appendRow([
-    formattedDate,
-    formattedTime,
-    amount,
-    category,
-    wallet,
-    note,
-    id
-  ]);
+  sheet.appendRow([formattedDate, formattedTime, amount, category, wallet, note, id]);
+}
+
+function appendJournalRow(sheet, item) {
+  var dateStr = item.date || item.timestamp || new Date().toISOString();
+  var parsedDate = new Date(dateStr);
+  var formattedDate = Utilities.formatDate(parsedDate, Session.getScriptTimeZone(), "yyyy-MM-dd");
+  var formattedTime = Utilities.formatDate(parsedDate, Session.getScriptTimeZone(), "HH:mm:ss");
+
+  var type = item.type || "JOURNAL";
+  var project = item.projectName || item.project || "-";
+  var content = item.content || "";
+  var status = item.isCompleted ? "COMPLETED" : "OPEN";
+
+  sheet.appendRow([formattedDate, formattedTime, type, project, content, status]);
 }
 
 function getOrCreateExpensesSheet() {
@@ -101,8 +113,6 @@ function getOrCreateExpensesSheet() {
 
   if (!sheet) {
     sheet = ss.insertSheet("Rattle Expenses", 0);
-    
-    // Header row styling
     var headers = [["Date", "Time", "Amount", "Category", "Wallet / Account", "Note", "Transaction ID"]];
     var headerRange = sheet.getRange(1, 1, 1, headers[0].length);
     headerRange.setValues(headers);
@@ -112,19 +122,41 @@ function getOrCreateExpensesSheet() {
     headerRange.setFontSize(11);
     headerRange.setFontFamily("Consolas");
 
-    // Auto resize column widths
-    sheet.setColumnWidth(1, 110); // Date
-    sheet.setColumnWidth(2, 90);  // Time
-    sheet.setColumnWidth(3, 110); // Amount
-    sheet.setColumnWidth(4, 140); // Category
-    sheet.setColumnWidth(5, 140); // Wallet
-    sheet.setColumnWidth(6, 260); // Note
-    sheet.setColumnWidth(7, 120); // ID
-
-    // Format Amount column as currency
+    sheet.setColumnWidth(1, 110);
+    sheet.setColumnWidth(2, 90);
+    sheet.setColumnWidth(3, 110);
+    sheet.setColumnWidth(4, 140);
+    sheet.setColumnWidth(5, 140);
+    sheet.setColumnWidth(6, 260);
+    sheet.setColumnWidth(7, 120);
     sheet.getRange(2, 3, 1000, 1).setNumberFormat("#,##0.00");
     sheet.setFrozenRows(1);
   }
+  return sheet;
+}
 
+function getOrCreateJournalSheet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName("Rattle Journal");
+
+  if (!sheet) {
+    sheet = ss.insertSheet("Rattle Journal", 1);
+    var headers = [["Date", "Time", "Type", "Project", "Content / Accomplishment", "Status"]];
+    var headerRange = sheet.getRange(1, 1, 1, headers[0].length);
+    headerRange.setValues(headers);
+    headerRange.setBackground("#0B1320");
+    headerRange.setFontColor("#C5A059");
+    headerRange.setFontWeight("bold");
+    headerRange.setFontSize(11);
+    headerRange.setFontFamily("Consolas");
+
+    sheet.setColumnWidth(1, 110);
+    sheet.setColumnWidth(2, 90);
+    sheet.setColumnWidth(3, 110);
+    sheet.setColumnWidth(4, 140);
+    sheet.setColumnWidth(5, 320);
+    sheet.setColumnWidth(6, 120);
+    sheet.setFrozenRows(1);
+  }
   return sheet;
 }
