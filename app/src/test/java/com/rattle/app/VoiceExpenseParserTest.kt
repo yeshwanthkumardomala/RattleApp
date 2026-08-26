@@ -44,4 +44,18 @@ class VoiceExpenseParserTest {
         assertEquals(80.0, result.amount)
         assertEquals(ExpenseCategory.HEALTH, result.category)
     }
+
+    @Test
+    fun testParseQuantityVsAmount() {
+        val result1 = VoiceExpenseParser.parse("Bought 2 coffees for 250", wallets)
+        assertEquals(250.0, result1.amount)
+        assertEquals(ExpenseCategory.FOOD, result1.category)
+
+        val result2 = VoiceExpenseParser.parse("Spent 500 on 3 items", wallets)
+        assertEquals(500.0, result2.amount)
+
+        val result3 = VoiceExpenseParser.parse("2 burgers 340 rs", wallets)
+        assertEquals(340.0, result3.amount)
+        assertEquals(ExpenseCategory.FOOD, result3.category)
+    }
 }

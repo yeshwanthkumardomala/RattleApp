@@ -22,30 +22,32 @@ class ShakeDetector(
 ) : SensorEventListener {
 
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-    private val sensor: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        ?: sensorManager?.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
+    // Prioritize TYPE_LINEAR_ACCELERATION (hardware isolated from gravity) if available, otherwise TYPE_ACCELEROMETER
+    private val isLinearSensorAvailable = sensorManager?.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION) != null
+    private val sensor: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
+        ?: sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
 
     private var currentSensitivity = ShakeSensitivity.MEDIUM
     private var isEnabled = true
     private var isRegistered = false
 
-    // Previous sensor values for jerk derivative & direction-reversal
-    private var prevX = 0f
-    private var prevY = 0f
-    private var prevZ = 0f
-    private var prevTimestamp: Long = 0
+    // Gravity estimation for high-pass filtering when using standard ACCELEROMETER
+    private val gravity = FloatArray(3)
+    private var isGravityInitialized = false
 
-    // Cycle tracking state
-    private var isPositiveHalfWave = false
-    private var halfWaveStartTime: Long = 0
+    // State machine tracking for direction-reversal
+    private var isHalfWaveActive = false
+    private var halfWaveAxis = -1 // 0 = X, 1 = Y, 2 = Z
+    private var halfWaveDirection = 0 // +1 or -1
+    private var halfWaveStartTime = 0L
     private var completedCycles = 0
-    private var firstCycleTime: Long = 0
-    private var lastTriggerTimestamp: Long = 0
+    private var firstCycleTime = 0L
+    private var lastTriggerTimestamp = 0L
 
-    private val minHalfWaveMs = 40L
-    private val maxHalfWaveMs = 320L
-    private val maxCycleGapMs = 850L
-    private val triggerCooldownMs = 1400L
+    private val minHalfWaveMs = 50L
+    private val maxHalfWaveMs = 380L
+    private val maxCycleGapMs = 900L
+    private val triggerCooldownMs = 1800L
 
     fun setSensitivity(sensitivity: ShakeSensitivity) {
         this.currentSensitivity = sensitivity
@@ -66,9 +68,10 @@ class ShakeDetector(
     fun register() {
         if (!isEnabled || isRegistered) return
         if (sensorManager != null && sensor != null) {
-            sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI)
+            sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
             isRegistered = true
-            Log.d("ShakeDetector", "Registered Direction-Reversal Gesture engine ($gestureStyle)")
+            resetState()
+            Log.d("ShakeDetector", "Registered Precision Gesture engine ($gestureStyle, linearSensor=$isLinearSensorAvailable)")
         }
     }
 
@@ -82,45 +85,55 @@ class ShakeDetector(
     }
 
     private fun resetState() {
-        isPositiveHalfWave = false
+        isHalfWaveActive = false
+        halfWaveAxis = -1
+        halfWaveDirection = 0
         halfWaveStartTime = 0L
         completedCycles = 0
         firstCycleTime = 0L
-        prevX = 0f
-        prevY = 0f
-        prevZ = 0f
-        prevTimestamp = 0L
+        isGravityInitialized = false
     }
 
     override fun onSensorChanged(event: SensorEvent?) {
         if (!isEnabled || event == null) return
 
-        val x = event.values[0]
-        val y = event.values[1]
-        val z = event.values[2]
         val now = System.currentTimeMillis()
-
         if (now - lastTriggerTimestamp < triggerCooldownMs) {
             return
         }
 
-        // Calculate delta jerk
-        val dX = x - prevX
-        val dY = y - prevY
-        val dZ = z - prevZ
-        prevX = x
-        prevY = y
-        prevZ = z
+        val linX: Float
+        val linY: Float
+        val linZ: Float
 
-        // Normalized G-Force
-        val gX = x / SensorManager.GRAVITY_EARTH
-        val gY = y / SensorManager.GRAVITY_EARTH
-        val gZ = z / SensorManager.GRAVITY_EARTH
-        val gForce = sqrt((gX * gX + gY * gY + gZ * gZ).toDouble()).toFloat()
+        if (isLinearSensorAvailable) {
+            linX = event.values[0]
+            linY = event.values[1]
+            linZ = event.values[2]
+        } else {
+            // Apply high-pass filter to strip static 1.0G gravity
+            if (!isGravityInitialized) {
+                gravity[0] = event.values[0]
+                gravity[1] = event.values[1]
+                gravity[2] = event.values[2]
+                isGravityInitialized = true
+                return
+            }
+            val alpha = 0.82f
+            gravity[0] = alpha * gravity[0] + (1 - alpha) * event.values[0]
+            gravity[1] = alpha * gravity[1] + (1 - alpha) * event.values[1]
+            gravity[2] = alpha * gravity[2] + (1 - alpha) * event.values[2]
 
-        // Jerk magnitude in m/s^2
-        val jerk = sqrt((dX * dX + dY * dY + dZ * dZ).toDouble()).toFloat()
-        val jerkThreshold = currentSensitivity.thresholdG * 7.5f
+            linX = event.values[0] - gravity[0]
+            linY = event.values[1] - gravity[1]
+            linZ = event.values[2] - gravity[2]
+        }
+
+        // Dynamic linear G-Force magnitude
+        val linearGForce = sqrt((linX * linX + linY * linY + linZ * linZ).toDouble()).toFloat() / SensorManager.GRAVITY_EARTH
+
+        // Peak linear threshold in m/s^2 (e.g. 1.8 * 9.81 = 17.65 m/s^2)
+        val peakThresholdMs2 = currentSensitivity.thresholdG * SensorManager.GRAVITY_EARTH
 
         // Check if cycle sequence timed out
         if (completedCycles > 0 && (now - firstCycleTime > maxCycleGapMs * completedCycles)) {
@@ -128,27 +141,48 @@ class ShakeDetector(
             firstCycleTime = 0L
         }
 
-        // Direction-Reversal State Machine
-        if (!isPositiveHalfWave) {
-            // Looking for forward jerk peak
-            if (gForce >= currentSensitivity.thresholdG && jerk >= jerkThreshold) {
-                isPositiveHalfWave = true
+        val absX = abs(linX)
+        val absY = abs(linY)
+        val absZ = abs(linZ)
+        val maxAxisVal = maxOf(absX, absY, absZ)
+        val dominantAxis = when {
+            absX == maxAxisVal -> 0
+            absY == maxAxisVal -> 1
+            else -> 2
+        }
+        val dominantVal = when (dominantAxis) {
+            0 -> linX
+            1 -> linY
+            else -> linZ
+        }
+
+        if (!isHalfWaveActive) {
+            // Phase 1: Look for initial high-energy directional snap
+            if (linearGForce >= currentSensitivity.thresholdG && maxAxisVal >= peakThresholdMs2) {
+                isHalfWaveActive = true
+                halfWaveAxis = dominantAxis
+                halfWaveDirection = if (dominantVal > 0) 1 else -1
                 halfWaveStartTime = now
             }
         } else {
-            // Looking for immediate opposing rebound wave
+            // Phase 2: Look for rapid opposite rebound on the SAME axis
             val duration = now - halfWaveStartTime
+            val currentVal = when (halfWaveAxis) {
+                0 -> linX
+                1 -> linY
+                else -> linZ
+            }
+            val currentDir = if (currentVal > 0) 1 else -1
+
             if (duration in minHalfWaveMs..maxHalfWaveMs) {
-                // If strong deceleration or direction change
-                if (jerk >= jerkThreshold * 0.7f) {
-                    // ONE COMPLETE DIRECTION-REVERSAL CYCLE CONFIRMED!
-                    isPositiveHalfWave = false
+                if (currentDir != halfWaveDirection && abs(currentVal) >= peakThresholdMs2 * 0.70f) {
+                    // Confirmed direction-reversal wave!
+                    isHalfWaveActive = false
                     completedCycles++
                     if (firstCycleTime == 0L) {
                         firstCycleTime = now
                     }
 
-                    // Check if required cycles met
                     if (completedCycles >= gestureStyle.cyclesRequired) {
                         lastTriggerTimestamp = now
                         resetState()
@@ -156,11 +190,14 @@ class ShakeDetector(
                         onShakeDetected()
                     } else {
                         triggerLightTickHaptic()
+                        // Arm for immediate next half wave
+                        isHalfWaveActive = true
+                        halfWaveDirection = currentDir
+                        halfWaveStartTime = now
                     }
                 }
             } else if (duration > maxHalfWaveMs) {
-                // Half-wave timed out without rebound, reset to half-wave search
-                isPositiveHalfWave = false
+                isHalfWaveActive = false
             }
         }
     }

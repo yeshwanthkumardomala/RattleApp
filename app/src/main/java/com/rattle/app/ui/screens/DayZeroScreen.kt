@@ -39,7 +39,7 @@ import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
@@ -98,6 +98,7 @@ fun DayZeroScreen(
     val activeSession by viewModel.activeSession.collectAsState()
     val timerSeconds by viewModel.sessionTimerSeconds.collectAsState()
     val yesterdayCount by viewModel.yesterdayAccomplishmentsCount.collectAsState()
+    val sevenDaySummary by viewModel.sevenDayFocusSummary.collectAsState()
     val lastMessage by viewModel.lastCapturedMessage.collectAsState()
 
     var inputText by remember { mutableStateOf("") }
@@ -318,7 +319,12 @@ fun DayZeroScreen(
                 }
             }
 
-            // 2. Active Session Card or Start Session Button
+            // 2. 7-Day Focus Streak & Velocity Card
+            item {
+                FocusStreakCard(summary = sevenDaySummary)
+            }
+
+            // 3. Active Session Card or Start Session Button
             item {
                 if (activeSession != null) {
                     Surface(
@@ -475,7 +481,7 @@ fun DayZeroScreen(
                                     .clip(CircleShape)
                                     .background(BrassGold)
                             ) {
-                                Icon(imageVector = Icons.Default.Send, contentDescription = "Send", tint = NavyDeep, modifier = Modifier.size(16.dp))
+                                Icon(imageVector = Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = NavyDeep, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
@@ -677,6 +683,105 @@ fun ActivityItemCard(
 
             IconButton(onClick = onDelete, modifier = Modifier.size(24.dp)) {
                 Icon(imageVector = Icons.Default.Close, contentDescription = "Delete", tint = Color(0xFF64748B), modifier = Modifier.size(14.dp))
+            }
+        }
+    }
+}
+
+@Composable
+fun FocusStreakCard(
+    summary: com.rattle.app.data.repository.SevenDayFocusSummary,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = NavySurface),
+        border = androidx.compose.foundation.BorderStroke(1.dp, NavyCardBorder)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "🔥",
+                        fontSize = 15.sp
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "${summary.currentStreakDays}-DAY STREAK",
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        color = BrassGold,
+                        letterSpacing = 1.sp
+                    )
+                }
+
+                val focusHours = summary.totalFocusMinutes / 60
+                val focusRemMins = summary.totalFocusMinutes % 60
+                val timeStr = if (focusHours > 0) "${focusHours}h ${focusRemMins}m" else "${focusRemMins}m"
+
+                Text(
+                    text = "Weekly Focus: $timeStr",
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = Color(0xFF94A3B8)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // 7-day dot matrix
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                summary.days.forEach { day ->
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(horizontal = 2.dp)
+                    ) {
+                        Text(
+                            text = day.dayName.take(1),
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = if (day.isToday) BrassGold else Color(0xFF64748B),
+                            fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    when {
+                                        day.hasActivity -> BrassGold
+                                        day.isToday -> NavyCard
+                                        else -> NavyDeep
+                                    }
+                                )
+                                .border(
+                                    width = if (day.isToday) 1.5.dp else 1.dp,
+                                    color = if (day.isToday) BrassGoldLight else NavyCardBorder,
+                                    shape = CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (day.hasActivity) {
+                                Text(
+                                    text = "✓",
+                                    fontSize = 11.sp,
+                                    color = NavyDeep,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

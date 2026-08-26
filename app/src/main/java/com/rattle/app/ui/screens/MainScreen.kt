@@ -38,7 +38,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -57,7 +56,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.rattle.app.sensor.ShakeDetector
 import com.rattle.app.sync.EveningSyncWorker
 import com.rattle.app.ui.components.AddExpenseBottomSheet
 import com.rattle.app.ui.theme.AlertAmber
@@ -75,6 +73,7 @@ import com.rattle.app.ui.viewmodel.SettingsViewModel
 import com.rattle.app.ui.viewmodel.TraceViewModel
 
 enum class NavigationTab(val title: String, val icon: ImageVector) {
+    DAYZERO("DayZero", Icons.Default.WbSunny),
     EXPENSES("Expenses", Icons.AutoMirrored.Filled.ReceiptLong),
     MEMORY("Memory", Icons.AutoMirrored.Filled.MenuBook),
     TRACE("Trace", Icons.Default.Timeline),
@@ -90,7 +89,7 @@ fun MainScreen(
     settingsViewModel: SettingsViewModel = viewModel()
 ) {
     val context = LocalContext.current
-    var selectedTab by remember { mutableStateOf(NavigationTab.EXPENSES) }
+    var selectedTab by remember { mutableStateOf(NavigationTab.DAYZERO) }
 
     val userPrefs by ledgerViewModel.userPreferences.collectAsState()
     val isAddExpenseOpen by ledgerViewModel.isAddExpenseOpen.collectAsState()
@@ -102,27 +101,6 @@ fun MainScreen(
     LaunchedEffect(userPrefs?.eveningSyncReminderEnabled) {
         if (userPrefs?.eveningSyncReminderEnabled != false) {
             EveningSyncWorker.scheduleDaily8PMSync(context)
-        }
-    }
-
-    // Shake detector setup
-    val shakeDetector = remember {
-        ShakeDetector(context) {
-            ledgerViewModel.openAddExpense()
-        }
-    }
-
-    LaunchedEffect(userPrefs) {
-        userPrefs?.let {
-            shakeDetector.setEnabled(it.shakeEnabled)
-            shakeDetector.setSensitivity(it.shakeSensitivity)
-        }
-    }
-
-    DisposableEffect(Unit) {
-        shakeDetector.register()
-        onDispose {
-            shakeDetector.unregister()
         }
     }
 
@@ -186,7 +164,7 @@ fun MainScreen(
     Scaffold(
         containerColor = NavyDeep,
         floatingActionButton = {
-            if (selectedTab == NavigationTab.EXPENSES || selectedTab == NavigationTab.MEMORY) {
+            if (selectedTab == NavigationTab.EXPENSES || selectedTab == NavigationTab.DAYZERO || selectedTab == NavigationTab.MEMORY) {
                 FloatingActionButton(
                     onClick = { ledgerViewModel.openAddExpense() },
                     containerColor = BrassGold,
@@ -216,7 +194,7 @@ fun MainScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceAround,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -229,7 +207,7 @@ fun MainScreen(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable { selectedTab = tab }
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Icon(
@@ -241,7 +219,7 @@ fun MainScreen(
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = tab.title,
-                                fontSize = 10.sp,
+                                fontSize = 9.5.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                 color = textColor
@@ -258,8 +236,12 @@ fun MainScreen(
                 .padding(innerPadding)
         ) {
             when (selectedTab) {
+                NavigationTab.DAYZERO -> DayZeroScreen(viewModel = dayZeroViewModel)
                 NavigationTab.EXPENSES -> LedgerScreen(viewModel = ledgerViewModel)
-                NavigationTab.MEMORY -> DayZeroScreen(viewModel = dayZeroViewModel)
+                NavigationTab.MEMORY -> MemoryScreen(
+                    memoryViewModel = memoryViewModel,
+                    ledgerViewModel = ledgerViewModel
+                )
                 NavigationTab.TRACE -> TraceScreen(viewModel = traceViewModel)
                 NavigationTab.SETTINGS -> SettingsScreen(viewModel = settingsViewModel)
             }

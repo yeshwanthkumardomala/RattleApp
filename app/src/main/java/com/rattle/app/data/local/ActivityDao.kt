@@ -26,11 +26,14 @@ interface ActivityDao {
     @Query("SELECT * FROM activities WHERE type = 'ACCOMPLISHMENT' OR type = 'MILESTONE' ORDER BY timestamp DESC")
     fun getLifeChangelogFlow(): Flow<List<ActivityEntity>>
 
-    @Query("SELECT * FROM activities WHERE type = 'JOURNAL' OR type = 'TASK' OR type = 'NOTE' ORDER BY timestamp DESC")
+    @Query("SELECT * FROM activities WHERE type IN ('JOURNAL', 'TASK', 'NOTE', 'IDEA') ORDER BY timestamp DESC")
     fun getJournalAndTasksFlow(): Flow<List<ActivityEntity>>
 
     @Query("SELECT COUNT(*) FROM activities WHERE date_key = :dateKey AND type = 'ACCOMPLISHMENT'")
     suspend fun getAccomplishmentCountForDate(dateKey: String): Int
+
+    @Query("SELECT * FROM activities WHERE timestamp >= :sinceTimestamp ORDER BY timestamp ASC")
+    fun getActivitiesSinceFlow(sinceTimestamp: Long): Flow<List<ActivityEntity>>
 
     @Query("SELECT * FROM activities WHERE content LIKE '%' || :query || '%' OR project_name LIKE '%' || :query || '%' OR type LIKE '%' || :query || '%' ORDER BY timestamp DESC")
     suspend fun searchActivities(query: String): List<ActivityEntity>

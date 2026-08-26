@@ -54,6 +54,21 @@ object UniversalClassifier {
         Regex("start (?:the )?([a-zA-Z0-9 _-]+?)(?: session)?$", RegexOption.IGNORE_CASE)
     )
 
+    fun classifyMulti(rawInput: String, activeProjectNames: List<String> = emptyList()): List<ClassifiedIntent> {
+        val trimmed = rawInput.trim()
+        if (trimmed.isEmpty()) return emptyList()
+
+        // Split on natural clause conjunctions
+        val splitRegex = Regex("(?i)\\s+(?:and then|and also|and|also|then)\\s+|\\s*;\\s*")
+        val clauses = trimmed.split(splitRegex).map { it.trim() }.filter { it.isNotEmpty() }
+
+        if (clauses.size <= 1) {
+            return listOf(classify(trimmed, activeProjectNames))
+        }
+
+        return clauses.map { classify(it, activeProjectNames) }
+    }
+
     fun classify(rawText: String, knownProjects: List<String> = emptyList()): ClassifiedIntent {
         val trimmed = rawText.trim()
         if (trimmed.isEmpty()) {
@@ -77,24 +92,22 @@ object UniversalClassifier {
             }
         }
 
-        // 2. Check for Expense Intent: "Spent 250 on lunch", "Bought motor for 450", "Coffee 120"
-        val hasMoneyTrigger = lower.contains("spent") || lower.contains("paid") ||
+        // 2. Check for Expense Intent: "Spent 250 on lunch", "Bought motor for 450", "450 on groceries", "Coffee 120"
+        val parsedExpense = VoiceExpenseParser.parse(trimmed, emptyList())
+        val hasExplicitMoneyTrigger = lower.contains("spent") || lower.contains("paid") ||
                 lower.contains("bought") || lower.contains("earned") ||
-                lower.contains("₹") || lower.contains("$") || lower.contains("rs")
+                lower.contains("₹") || lower.contains("$") || lower.contains("rs") ||
+                lower.contains("rupees") || lower.contains("cost") ||
+                (parsedExpense.amount != null && parsedExpense.amount > 0 && parsedExpense.category != ExpenseCategory.OTHER)
 
-        val digitMatch = Regex("(\\d+(?:\\.\\d{1,2})?)").find(lower)
-        if (hasMoneyTrigger && digitMatch != null) {
-            val amount = digitMatch.groupValues[1].toDoubleOrNull()
-            if (amount != null && amount > 0) {
-                val parsedExpense = VoiceExpenseParser.parse(trimmed, emptyList())
-                return ClassifiedIntent(
-                    type = IntentType.EXPENSE,
-                    cleanContent = trimmed,
-                    expenseAmount = amount,
-                    expenseCategory = parsedExpense.category,
-                    expenseWalletName = null
-                )
-            }
+        if (hasExplicitMoneyTrigger && parsedExpense.amount != null && parsedExpense.amount > 0) {
+            return ClassifiedIntent(
+                type = IntentType.EXPENSE,
+                cleanContent = trimmed,
+                expenseAmount = parsedExpense.amount,
+                expenseCategory = parsedExpense.category,
+                expenseWalletName = null
+            )
         }
 
         // 3. Check for Micro-Journal

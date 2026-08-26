@@ -4,6 +4,7 @@ import android.content.Context
 import com.rattle.app.data.local.AppDatabase
 import com.rattle.app.data.local.BudgetEntity
 import com.rattle.app.data.local.ExpenseEntity
+import com.rattle.app.data.local.PendingTransactionEntity
 import com.rattle.app.data.local.WalletEntity
 import com.rattle.app.data.model.CategorySpend
 import com.rattle.app.data.model.DailySpend
@@ -15,6 +16,7 @@ import com.rattle.app.data.preferences.UserPreferencesRepository
 import com.rattle.app.sync.GoogleSheetsSyncManager
 import com.rattle.app.sync.SyncResult
 import com.rattle.app.sync.SyncWorker
+import com.rattle.app.util.BankSmsScanner
 import com.rattle.app.util.DateUtils
 import com.rattle.app.util.ExportImportHelper
 import com.rattle.app.util.NotificationHelper
@@ -39,6 +41,7 @@ class ExpenseRepository(private val context: Context) {
     private val expenseDao = db.expenseDao()
     private val walletDao = db.walletDao()
     private val budgetDao = db.budgetDao()
+    private val pendingTransactionDao = db.pendingTransactionDao()
     private val preferencesRepository = UserPreferencesRepository(context)
     private val syncManager = GoogleSheetsSyncManager(context)
 
@@ -48,6 +51,8 @@ class ExpenseRepository(private val context: Context) {
     val allBudgetsFlow: Flow<List<BudgetEntity>> = budgetDao.getAllBudgetsFlow()
     val overallBudgetFlow: Flow<BudgetEntity?> = budgetDao.getOverallBudgetFlow()
     val unsyncedCountFlow: Flow<Int> = expenseDao.getUnsyncedCountFlow()
+    val unhandledPendingTransactionsFlow: Flow<List<PendingTransactionEntity>> =
+        pendingTransactionDao.getUnhandledPendingTransactionsFlow()
 
     fun getExpensesByWalletFlow(walletId: Long): Flow<List<ExpenseWithWallet>> {
         return if (walletId == -1L) {
@@ -310,6 +315,10 @@ class ExpenseRepository(private val context: Context) {
     suspend fun setEveningSyncReminderEnabled(enabled: Boolean) = preferencesRepository.updateEveningSyncReminderEnabled(enabled)
     suspend fun setGoogleSheetsUrl(url: String) = preferencesRepository.updateGoogleSheetsUrl(url)
     suspend fun setSelectedWalletFilter(walletId: Long) = preferencesRepository.updateSelectedWalletFilter(walletId)
+    suspend fun setBiometricLockEnabled(enabled: Boolean) = preferencesRepository.updateBiometricLockEnabled(enabled)
+    suspend fun setBiometricLockTimeoutMins(minutes: Int) = preferencesRepository.updateBiometricLockTimeoutMins(minutes)
+    suspend fun setObsidianVaultUri(uri: String) = preferencesRepository.updateObsidianVaultUri(uri)
+    suspend fun setObsidianAutoExport(enabled: Boolean) = preferencesRepository.updateObsidianAutoExport(enabled)
 
     // Sync
     suspend fun syncNow(): SyncResult = syncManager.syncAllUnsynced()
@@ -363,5 +372,65 @@ class ExpenseRepository(private val context: Context) {
                 createdAt = System.currentTimeMillis()
             )
         )
+    }
+
+    suspend fun updateAutoCheckUpdatesEnabled(enabled: Boolean) {
+        preferencesRepository.updateAutoCheckUpdatesEnabled(enabled)
+    }
+
+    suspend fun updateCustomUpdateUrl(url: String) {
+        preferencesRepository.updateCustomUpdateUrl(url)
+    }
+
+    suspend fun acceptPendingTransaction(tx: PendingTransactionEntity) = withContext(Dispatchers.IO) {
+        val wallets = allWalletsFlow.first()
+        val matchedWallet = wallets.find { wallet ->
+            (!tx.accountLast4.isNullOrBlank() && wallet.name.contains(tx.accountLast4)) ||
+                    (tx.bankName.isNotBlank() && wallet.name.contains(tx.bankName, ignoreCase = true))
+        } ?: wallets.firstOrNull()
+
+        val note = if (!tx.accountLast4.isNullOrBlank()) {
+            "${tx.merchant} (${tx.bankName} **${tx.accountLast4})"
+        } else if (tx.bankName.isNotBlank()) {
+            "${tx.merchant} (${tx.bankName})"
+        } else {
+            tx.merchant
+        }
+
+        addExpense(
+            amount = tx.amount,
+            category = tx.category,
+            walletId = matchedWallet?.id ?: 1L,
+            note = note,
+            timestamp = tx.timestamp
+        )
+
+        pendingTransactionDao.markHandled(tx.id)
+    }
+
+    suspend fun dismissPendingTransaction(txId: Long) = withContext(Dispatchers.IO) {
+        pendingTransactionDao.markHandled(txId)
+    }
+
+    suspend fun acceptAllPendingTransactions(txList: List<PendingTransactionEntity>) = withContext(Dispatchers.IO) {
+        for (tx in txList) {
+            acceptPendingTransaction(tx)
+        }
+    }
+
+    suspend fun dismissAllPendingTransactions() = withContext(Dispatchers.IO) {
+        pendingTransactionDao.markAllHandled()
+    }
+
+    suspend fun scanRecentBankSms(hoursBack: Int = 48): Result<Int> {
+        return BankSmsScanner.scanRecentBankSms(context, hoursBack)
+    }
+
+    suspend fun updateBankSmsTrackingEnabled(enabled: Boolean) {
+        preferencesRepository.updateBankSmsTrackingEnabled(enabled)
+    }
+
+    suspend fun updateBankSmsNotificationsEnabled(enabled: Boolean) {
+        preferencesRepository.updateBankSmsNotificationsEnabled(enabled)
     }
 }

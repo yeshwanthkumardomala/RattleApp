@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.rattle.app.data.local.ExpenseEntity
+import com.rattle.app.data.local.PendingTransactionEntity
 import com.rattle.app.data.local.WalletEntity
 import com.rattle.app.data.model.ExpenseWithWallet
 import com.rattle.app.data.repository.BudgetAlert
@@ -60,6 +61,13 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         SharingStarted.WhileSubscribed(5000),
         0
     )
+
+    val pendingTransactions: StateFlow<List<PendingTransactionEntity>> =
+        repository.unhandledPendingTransactionsFlow.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            emptyList()
+        )
 
     private val _selectedWalletFilter = MutableStateFlow(-1L)
     val selectedWalletFilter = _selectedWalletFilter.asStateFlow()
@@ -154,5 +162,31 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun dismissBudgetAlert() {
         _budgetAlert.value = null
+    }
+
+    fun acceptPendingTransaction(tx: PendingTransactionEntity) {
+        viewModelScope.launch {
+            repository.acceptPendingTransaction(tx)
+            _snackbarMessage.value = "Logged ₹${tx.amount.toInt()} (${tx.category}) from ${tx.bankName}"
+        }
+    }
+
+    fun dismissPendingTransaction(txId: Long) {
+        viewModelScope.launch {
+            repository.dismissPendingTransaction(txId)
+        }
+    }
+
+    fun acceptAllPendingTransactions(list: List<PendingTransactionEntity>) {
+        viewModelScope.launch {
+            repository.acceptAllPendingTransactions(list)
+            _snackbarMessage.value = "Logged ${list.size} bank transactions!"
+        }
+    }
+
+    fun dismissAllPendingTransactions() {
+        viewModelScope.launch {
+            repository.dismissAllPendingTransactions()
+        }
     }
 }

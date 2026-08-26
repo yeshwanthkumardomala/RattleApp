@@ -17,6 +17,9 @@ interface TodaySessionDao {
     @Query("SELECT * FROM today_sessions WHERE is_active = 1 LIMIT 1")
     suspend fun getActiveSession(): TodaySessionEntity?
 
+    @Query("SELECT * FROM today_sessions WHERE start_time >= :sinceTimestamp ORDER BY start_time ASC")
+    fun getSessionsSinceFlow(sinceTimestamp: Long): Flow<List<TodaySessionEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSession(session: TodaySessionEntity): Long
 

@@ -268,7 +268,7 @@ fun TraceScreen(
                     items(projects, key = { it.id }) { project ->
                         ProjectTraceCard(
                             project = project,
-                            activitiesFlow = viewModel.getProjectActivities(project.id),
+                            activitiesFlow = remember(project.id) { viewModel.getProjectActivities(project.id) },
                             onUpdateProgress = { newProgress -> viewModel.updateProgress(project.id, newProgress) }
                         )
                     }

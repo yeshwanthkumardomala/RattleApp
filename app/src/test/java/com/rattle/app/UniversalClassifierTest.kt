@@ -46,6 +46,15 @@ class UniversalClassifierTest {
         val exp2 = UniversalClassifier.classify("Bought new motor for 450")
         assertEquals(IntentType.EXPENSE, exp2.type)
         assertEquals(450.0, exp2.expenseAmount)
+
+        val exp3 = UniversalClassifier.classify("Bought 3 books for 450")
+        assertEquals(IntentType.EXPENSE, exp3.type)
+        assertEquals(450.0, exp3.expenseAmount)
+
+        val exp4 = UniversalClassifier.classify("Paid 120 for coffee")
+        assertEquals(IntentType.EXPENSE, exp4.type)
+        assertEquals(120.0, exp4.expenseAmount)
+        assertEquals(ExpenseCategory.FOOD, exp4.expenseCategory)
     }
 
     @Test
@@ -66,5 +75,22 @@ class UniversalClassifierTest {
         val result = UniversalClassifier.classify("Milestone: first successful drawing")
         assertEquals(IntentType.MILESTONE, result.type)
         assertEquals("first successful drawing", result.cleanContent)
+    }
+
+    @Test
+    fun testCompoundMultiActionClassification() {
+        val compoundInput = "Spent 150 on lunch and 450 on groceries"
+        val results = UniversalClassifier.classifyMulti(compoundInput)
+        assertEquals(2, results.size)
+        assertEquals(IntentType.EXPENSE, results[0].type)
+        assertEquals(150.0, results[0].expenseAmount)
+        assertEquals(IntentType.EXPENSE, results[1].type)
+        assertEquals(450.0, results[1].expenseAmount)
+
+        val mixedInput = "Finished motor calibration and remember to buy screws tomorrow"
+        val mixedResults = UniversalClassifier.classifyMulti(mixedInput)
+        assertEquals(2, mixedResults.size)
+        assertEquals(IntentType.ACCOMPLISHMENT, mixedResults[0].type)
+        assertEquals(IntentType.TASK, mixedResults[1].type)
     }
 }

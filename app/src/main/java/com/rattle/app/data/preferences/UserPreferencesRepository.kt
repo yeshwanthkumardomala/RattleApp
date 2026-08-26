@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -28,7 +29,15 @@ data class UserPreferences(
     val wakeWordEnabled: Boolean,
     val eveningSyncReminderEnabled: Boolean,
     val googleSheetsUrl: String,
-    val selectedWalletFilterId: Long
+    val selectedWalletFilterId: Long,
+    val biometricLockEnabled: Boolean,
+    val biometricLockTimeoutMins: Int,
+    val obsidianVaultUri: String,
+    val obsidianAutoExportOnDayClose: Boolean,
+    val autoCheckUpdatesEnabled: Boolean,
+    val customUpdateUrl: String,
+    val bankSmsTrackingEnabled: Boolean,
+    val bankSmsNotificationsEnabled: Boolean
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -44,6 +53,14 @@ class UserPreferencesRepository(private val context: Context) {
         val EVENING_SYNC_REMINDER = booleanPreferencesKey("evening_sync_reminder_enabled")
         val GOOGLE_SHEETS_URL = stringPreferencesKey("google_sheets_url")
         val SELECTED_WALLET_FILTER = longPreferencesKey("selected_wallet_filter_id")
+        val BIOMETRIC_LOCK_ENABLED = booleanPreferencesKey("biometric_lock_enabled")
+        val BIOMETRIC_LOCK_TIMEOUT_MINS = intPreferencesKey("biometric_lock_timeout_mins")
+        val OBSIDIAN_VAULT_URI = stringPreferencesKey("obsidian_vault_uri")
+        val OBSIDIAN_AUTO_EXPORT = booleanPreferencesKey("obsidian_auto_export_day_close")
+        val AUTO_CHECK_UPDATES_ENABLED = booleanPreferencesKey("auto_check_updates_enabled")
+        val CUSTOM_UPDATE_URL = stringPreferencesKey("custom_update_url")
+        val BANK_SMS_TRACKING_ENABLED = booleanPreferencesKey("bank_sms_tracking_enabled")
+        val BANK_SMS_NOTIFICATIONS_ENABLED = booleanPreferencesKey("bank_sms_notifications_enabled")
     }
 
     val userPreferencesFlow: Flow<UserPreferences> = context.dataStore.data
@@ -66,6 +83,15 @@ class UserPreferencesRepository(private val context: Context) {
             val defaultUrl = "https://script.google.com/macros/s/AKfycbwAvDm7BU1ffds5G8a0YwMJa9QncZGpUt_djsUY-R4ijkGBJYI1fYXgLtosdMY3pcNt/exec"
             val sheetsUrl = preferences[PreferencesKeys.GOOGLE_SHEETS_URL] ?: defaultUrl
             val walletFilter = preferences[PreferencesKeys.SELECTED_WALLET_FILTER] ?: -1L
+            val bioLock = preferences[PreferencesKeys.BIOMETRIC_LOCK_ENABLED] ?: false
+            val bioTimeout = preferences[PreferencesKeys.BIOMETRIC_LOCK_TIMEOUT_MINS] ?: 0
+            val obsidianUri = preferences[PreferencesKeys.OBSIDIAN_VAULT_URI] ?: ""
+            val obsidianAuto = preferences[PreferencesKeys.OBSIDIAN_AUTO_EXPORT] ?: true
+            val autoCheck = preferences[PreferencesKeys.AUTO_CHECK_UPDATES_ENABLED] ?: true
+            val defaultManifestUrl = "https://raw.githubusercontent.com/yeshwanthkumardomala/RattleApp/main/version.json"
+            val updateUrl = preferences[PreferencesKeys.CUSTOM_UPDATE_URL] ?: defaultManifestUrl
+            val smsTracking = preferences[PreferencesKeys.BANK_SMS_TRACKING_ENABLED] ?: false
+            val smsNotifs = preferences[PreferencesKeys.BANK_SMS_NOTIFICATIONS_ENABLED] ?: true
 
             UserPreferences(
                 currencySymbol = currency,
@@ -77,7 +103,15 @@ class UserPreferencesRepository(private val context: Context) {
                 wakeWordEnabled = wakeWord,
                 eveningSyncReminderEnabled = eveningSync,
                 googleSheetsUrl = sheetsUrl,
-                selectedWalletFilterId = walletFilter
+                selectedWalletFilterId = walletFilter,
+                biometricLockEnabled = bioLock,
+                biometricLockTimeoutMins = bioTimeout,
+                obsidianVaultUri = obsidianUri,
+                obsidianAutoExportOnDayClose = obsidianAuto,
+                autoCheckUpdatesEnabled = autoCheck,
+                customUpdateUrl = updateUrl,
+                bankSmsTrackingEnabled = smsTracking,
+                bankSmsNotificationsEnabled = smsNotifs
             )
         }
 
@@ -138,6 +172,54 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun updateSelectedWalletFilter(walletId: Long) {
         context.dataStore.edit { preferences ->
             preferences[PreferencesKeys.SELECTED_WALLET_FILTER] = walletId
+        }
+    }
+
+    suspend fun updateBiometricLockEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.BIOMETRIC_LOCK_ENABLED] = enabled
+        }
+    }
+
+    suspend fun updateBiometricLockTimeoutMins(minutes: Int) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.BIOMETRIC_LOCK_TIMEOUT_MINS] = minutes
+        }
+    }
+
+    suspend fun updateObsidianVaultUri(uri: String) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.OBSIDIAN_VAULT_URI] = uri
+        }
+    }
+
+    suspend fun updateObsidianAutoExport(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.OBSIDIAN_AUTO_EXPORT] = enabled
+        }
+    }
+
+    suspend fun updateAutoCheckUpdatesEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.AUTO_CHECK_UPDATES_ENABLED] = enabled
+        }
+    }
+
+    suspend fun updateCustomUpdateUrl(url: String) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.CUSTOM_UPDATE_URL] = url
+        }
+    }
+
+    suspend fun updateBankSmsTrackingEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.BANK_SMS_TRACKING_ENABLED] = enabled
+        }
+    }
+
+    suspend fun updateBankSmsNotificationsEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.BANK_SMS_NOTIFICATIONS_ENABLED] = enabled
         }
     }
 }

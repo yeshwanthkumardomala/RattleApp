@@ -102,6 +102,50 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setBiometricLockEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setBiometricLockEnabled(enabled)
+            _actionMessage.value = if (enabled) "Biometric Lock enabled" else "Biometric Lock disabled"
+        }
+    }
+
+    fun setBiometricLockTimeoutMins(minutes: Int) {
+        viewModelScope.launch {
+            repository.setBiometricLockTimeoutMins(minutes)
+        }
+    }
+
+    fun setObsidianVaultUri(uri: String) {
+        viewModelScope.launch {
+            repository.setObsidianVaultUri(uri)
+            _actionMessage.value = "Obsidian Vault directory updated"
+        }
+    }
+
+    fun setObsidianAutoExport(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setObsidianAutoExport(enabled)
+        }
+    }
+
+    fun testObsidianVault(context: Context, uriString: String) {
+        if (uriString.isBlank()) {
+            _actionMessage.value = "Please select a Vault folder first"
+            return
+        }
+        viewModelScope.launch {
+            val result = com.rattle.app.util.ObsidianVaultExporter.testWriteVault(
+                context,
+                android.net.Uri.parse(uriString)
+            )
+            result.onSuccess { msg ->
+                _actionMessage.value = msg
+            }.onFailure { err ->
+                _actionMessage.value = "Error: ${err.message}"
+            }
+        }
+    }
+
     fun addWallet(name: String, colorHex: String, isDefault: Boolean) {
         viewModelScope.launch {
             repository.addWallet(name, colorHex, isDefault)
@@ -203,5 +247,143 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun clearSyncMessage() {
         _syncResultMessage.value = null
+    }
+
+    // --- OTA Auto-Updater Support ---
+    private val _updateInfo = MutableStateFlow<com.rattle.app.update.AppUpdateInfo?>(null)
+    val updateInfo = _updateInfo.asStateFlow()
+
+    private val _isCheckingUpdate = MutableStateFlow(false)
+    val isCheckingUpdate = _isCheckingUpdate.asStateFlow()
+
+    private val _isDownloadingUpdate = MutableStateFlow(false)
+    val isDownloadingUpdate = _isDownloadingUpdate.asStateFlow()
+
+    private val _downloadProgress = MutableStateFlow(0)
+    val downloadProgress = _downloadProgress.asStateFlow()
+
+    private val _downloadProgressText = MutableStateFlow("")
+    val downloadProgressText = _downloadProgressText.asStateFlow()
+
+    private val _readyToInstallFile = MutableStateFlow<java.io.File?>(null)
+    val readyToInstallFile = _readyToInstallFile.asStateFlow()
+
+    fun checkForUpdates(context: Context, isManualCheck: Boolean = true) {
+        viewModelScope.launch {
+            _isCheckingUpdate.value = true
+            val prefs = userPreferences.value
+            val customUrl = prefs?.customUpdateUrl ?: ""
+            val result = com.rattle.app.update.AppUpdateManager.checkForUpdate(context, customUrl)
+            _isCheckingUpdate.value = false
+
+            result.onSuccess { info ->
+                if (info.isUpdateAvailable) {
+                    _updateInfo.value = info
+                } else if (isManualCheck) {
+                    _actionMessage.value = "Rattle is up to date (v${info.currentVersionName})"
+                }
+            }.onFailure { err ->
+                if (isManualCheck) {
+                    _actionMessage.value = "Update check failed: ${err.localizedMessage}"
+                }
+            }
+        }
+    }
+
+    fun startDownloadUpdate(context: Context, downloadUrl: String) {
+        viewModelScope.launch {
+            _isDownloadingUpdate.value = true
+            _downloadProgress.value = 0
+            _downloadProgressText.value = "Connecting to update server..."
+
+            val result = com.rattle.app.update.AppUpdateManager.downloadApk(
+                context = context,
+                downloadUrl = downloadUrl,
+                onProgress = { percent, bytesRead, totalBytes ->
+                    _downloadProgress.value = percent
+                    val mbRead = bytesRead / (1024.0 * 1024.0)
+                    if (totalBytes > 0) {
+                        val mbTotal = totalBytes / (1024.0 * 1024.0)
+                        _downloadProgressText.value = String.format(java.util.Locale.ROOT, "%.1f MB / %.1f MB (%d%%)", mbRead, mbTotal, percent)
+                    } else {
+                        _downloadProgressText.value = String.format(java.util.Locale.ROOT, "%.1f MB downloaded", mbRead)
+                    }
+                }
+            )
+
+            _isDownloadingUpdate.value = false
+            result.onSuccess { file ->
+                _readyToInstallFile.value = file
+                installDownloadedApk(context)
+            }.onFailure { err ->
+                _actionMessage.value = "Download failed: ${err.localizedMessage}"
+            }
+        }
+    }
+
+    fun installDownloadedApk(context: Context) {
+        val file = _readyToInstallFile.value ?: return
+        if (!com.rattle.app.update.AppUpdateManager.canInstallPackages(context)) {
+            _actionMessage.value = "Please grant permission to install updates"
+            com.rattle.app.update.AppUpdateManager.openInstallPermissionSettings(context)
+            return
+        }
+
+        val installResult = com.rattle.app.update.AppUpdateManager.installApk(context, file)
+        installResult.onFailure { err ->
+            _actionMessage.value = "Installer launch error: ${err.localizedMessage}"
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        _updateInfo.value = null
+        _readyToInstallFile.value = null
+        _isDownloadingUpdate.value = false
+    }
+
+    fun setAutoCheckUpdatesEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.updateAutoCheckUpdatesEnabled(enabled)
+        }
+    }
+
+    fun setCustomUpdateUrl(url: String) {
+        viewModelScope.launch {
+            repository.updateCustomUpdateUrl(url)
+        }
+    }
+
+    // --- Bank SMS Autopilot ---
+    private val _isScanningSms = MutableStateFlow(false)
+    val isScanningSms = _isScanningSms.asStateFlow()
+
+    fun scanRecentBankSms(hoursBack: Int = 48) {
+        viewModelScope.launch {
+            _isScanningSms.value = true
+            val result = repository.scanRecentBankSms(hoursBack)
+            _isScanningSms.value = false
+
+            result.onSuccess { count ->
+                if (count > 0) {
+                    _actionMessage.value = "Found $count new bank transactions! Check the Expenses tab to review."
+                } else {
+                    _actionMessage.value = "No new unlogged transactions found in recent SMS."
+                }
+            }.onFailure { err ->
+                _actionMessage.value = err.message ?: "Failed to scan SMS"
+            }
+        }
+    }
+
+    fun setBankSmsTrackingEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.updateBankSmsTrackingEnabled(enabled)
+        }
+    }
+
+    fun setBankSmsNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.updateBankSmsNotificationsEnabled(enabled)
+        }
     }
 }

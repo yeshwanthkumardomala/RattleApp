@@ -1,5 +1,6 @@
 package com.rattle.app.service
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,18 +10,20 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.rattle.app.MainActivity
 import com.rattle.app.QuickAddActivity
 import com.rattle.app.data.preferences.UserPreferencesRepository
 import com.rattle.app.data.repository.ActivityRepository
 import com.rattle.app.sensor.ShakeDetector
 import com.rattle.app.sensor.WakeWordDetector
-import android.widget.Toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -67,17 +70,46 @@ class ShakeService : Service() {
         prefsRepo = UserPreferencesRepository(this)
         activityRepository = ActivityRepository(this)
 
-        createServiceNotificationChannel()
-        val notification = buildForegroundNotification()
+        try {
+            createServiceNotificationChannel()
+            val notification = buildForegroundNotification()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+            val hasMicPermission = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val serviceType = if (hasMicPermission && wakeWordEnabled) {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                } else {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                }
+                try {
+                    startForeground(NOTIFICATION_ID, notification, serviceType)
+                } catch (e: Exception) {
+                    Log.e("ShakeService", "startForeground specialUse failed: ${e.message}")
+                    try {
+                        startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+                    } catch (e2: Exception) {
+                        startForeground(NOTIFICATION_ID, notification)
+                    }
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                try {
+                    startForeground(
+                        NOTIFICATION_ID,
+                        notification,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                    )
+                } catch (e: Exception) {
+                    startForeground(NOTIFICATION_ID, notification)
+                }
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+        } catch (e: Throwable) {
+            Log.e("ShakeService", "startForeground fatal caught: ${e.message}")
         }
 
         shakeDetector = ShakeDetector(this) {
@@ -87,10 +119,15 @@ class ShakeService : Service() {
 
         wakeWordDetector = WakeWordDetector(this) { spokenCommand ->
             serviceScope.launch {
-                val classified = activityRepository.captureUniversalInput(spokenCommand)
+                val classifiedList = activityRepository.captureUniversalInputBatch(spokenCommand)
+                val summary = if (classifiedList.size > 1) {
+                    "Logged ${classifiedList.size} items"
+                } else {
+                    "Logged: ${classifiedList.firstOrNull()?.cleanContent ?: spokenCommand}"
+                }
                 Toast.makeText(
                     applicationContext,
-                    "Logged: ${classified.cleanContent}",
+                    summary,
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -264,11 +301,15 @@ class ShakeService : Service() {
         private const val QUICK_ADD_NOTIF_ID = 1002
 
         fun start(context: Context) {
-            val intent = Intent(context, ShakeService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            try {
+                val intent = Intent(context, ShakeService::class.java)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (e: Throwable) {
+                Log.e("ShakeService", "Failed to start ShakeService: ${e.message}")
             }
         }
 

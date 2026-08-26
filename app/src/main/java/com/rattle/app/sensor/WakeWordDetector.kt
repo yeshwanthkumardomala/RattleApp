@@ -6,11 +6,13 @@ import android.content.Intent
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.os.VibratorManager
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -110,9 +112,40 @@ class WakeWordDetector(
         }
     }
 
+    private fun pauseAudioRecord() {
+        try {
+            if (audioRecord?.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                audioRecord?.stop()
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun resumeAudioRecord() {
+        if (!isEnabled) return
+        try {
+            if (audioRecord == null || audioRecord?.state != AudioRecord.STATE_INITIALIZED) {
+                audioRecord = AudioRecord(
+                    MediaRecorder.AudioSource.MIC,
+                    sampleRate,
+                    channelConfig,
+                    audioFormat,
+                    bufferSize
+                )
+            }
+            if (audioRecord?.state == AudioRecord.STATE_INITIALIZED &&
+                audioRecord?.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                audioRecord?.startRecording()
+            }
+        } catch (e: Exception) {
+            Log.e("WakeWordDetector", "Error resuming AudioRecord", e)
+        }
+    }
+
     private fun triggerOnDeviceRecognition() {
         if (isCurrentlyRecognizing) return
         isCurrentlyRecognizing = true
+
+        pauseAudioRecord()
 
         try {
             if (speechRecognizer == null) {
@@ -136,10 +169,12 @@ class WakeWordDetector(
 
                 override fun onError(error: Int) {
                     isCurrentlyRecognizing = false
+                    mainHandler.post { resumeAudioRecord() }
                 }
 
                 override fun onResults(results: Bundle?) {
                     isCurrentlyRecognizing = false
+                    mainHandler.post { resumeAudioRecord() }
                     val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     val spoken = matches?.firstOrNull()?.trim() ?: ""
 
@@ -163,14 +198,22 @@ class WakeWordDetector(
             speechRecognizer?.startListening(intent)
         } catch (e: Exception) {
             isCurrentlyRecognizing = false
+            resumeAudioRecord()
             Log.e("WakeWordDetector", "SpeechRecognizer invocation failed", e)
         }
     }
 
     private fun triggerHapticTick() {
         try {
-            val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vibratorManager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                vibratorManager?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 vibrator?.vibrate(VibrationEffect.createOneShot(35, VibrationEffect.DEFAULT_AMPLITUDE))
             } else {
                 @Suppress("DEPRECATION")

@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="export_cache" path="exports/" />
+    <cache-path name="app_updates" path="updates/" />
+    <external-cache-path name="ext_app_updates" path="updates/" />
+    <external-path name="ext_files" path="." />
 </paths>

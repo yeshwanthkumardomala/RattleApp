@@ -16,9 +16,10 @@ import kotlinx.coroutines.launch
         BudgetEntity::class,
         ProjectEntity::class,
         ActivityEntity::class,
-        TodaySessionEntity::class
+        TodaySessionEntity::class,
+        PendingTransactionEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -29,10 +30,30 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun projectDao(): ProjectDao
     abstract fun activityDao(): ActivityDao
     abstract fun todaySessionDao(): TodaySessionDao
+    abstract fun pendingTransactionDao(): PendingTransactionDao
 
     companion object {
         @Volatile
         private var INSTANCE: AppDatabase? = null
+
+        private val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS pending_transactions (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        amount REAL NOT NULL,
+                        merchant TEXT NOT NULL,
+                        category TEXT NOT NULL,
+                        bank_name TEXT NOT NULL,
+                        account_last4 TEXT,
+                        timestamp INTEGER NOT NULL,
+                        raw_sms TEXT NOT NULL,
+                        is_credit INTEGER NOT NULL DEFAULT 0,
+                        is_handled INTEGER NOT NULL DEFAULT 0
+                    )
+                """.trimIndent())
+            }
+        }
 
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -42,6 +63,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "rattle_database"
                 )
                     .addCallback(DatabaseCallback())
+                    .addMigrations(MIGRATION_2_3)
                     .fallbackToDestructiveMigration()
                     .build()
                 INSTANCE = instance
@@ -68,13 +90,20 @@ abstract class AppDatabase : RoomDatabase() {
 
                         // Prepopulate initial starter project "XT Plotter"
                         if (database.projectDao().getProjectCount() == 0) {
+                            val now = System.currentTimeMillis()
+                            val dateFmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT)
+
+                            val t1 = now - 8 * 86400000L
+                            val t2 = now - 5 * 86400000L
+                            val t3 = now - 2 * 86400000L
+
                             val projectId = database.projectDao().insertProject(
                                 ProjectEntity(
                                     name = "XT Plotter",
                                     description = "Automated CNC Pen Plotter & Robotic Arm",
                                     status = "ACTIVE",
                                     progressPercent = 80,
-                                    createdAt = System.currentTimeMillis() - 12 * 86400000L
+                                    createdAt = now - 12 * 86400000L
                                 )
                             )
                             database.activityDao().insertActivity(
@@ -83,10 +112,10 @@ abstract class AppDatabase : RoomDatabase() {
                                     projectName = "XT Plotter",
                                     content = "Mechanical assembly completed",
                                     type = "MILESTONE",
-                                    timestamp = System.currentTimeMillis() - 8 * 86400000L,
+                                    timestamp = t1,
                                     isCompleted = true,
                                     dayClosed = true,
-                                    dateKey = "2026-08-16"
+                                    dateKey = dateFmt.format(java.util.Date(t1))
                                 )
                             )
                             database.activityDao().insertActivity(
@@ -95,10 +124,10 @@ abstract class AppDatabase : RoomDatabase() {
                                     projectName = "XT Plotter",
                                     content = "Motor system completed & calibrated",
                                     type = "ACCOMPLISHMENT",
-                                    timestamp = System.currentTimeMillis() - 5 * 86400000L,
+                                    timestamp = t2,
                                     isCompleted = true,
                                     dayClosed = true,
-                                    dateKey = "2026-08-19"
+                                    dateKey = dateFmt.format(java.util.Date(t2))
                                 )
                             )
                             database.activityDao().insertActivity(
@@ -107,10 +136,10 @@ abstract class AppDatabase : RoomDatabase() {
                                     projectName = "XT Plotter",
                                     content = "Camera integrated for computer vision",
                                     type = "MILESTONE",
-                                    timestamp = System.currentTimeMillis() - 2 * 86400000L,
+                                    timestamp = t3,
                                     isCompleted = true,
                                     dayClosed = true,
-                                    dateKey = "2026-08-22"
+                                    dateKey = dateFmt.format(java.util.Date(t3))
                                 )
                             )
                         }

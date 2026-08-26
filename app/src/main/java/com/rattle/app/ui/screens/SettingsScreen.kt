@@ -1,7 +1,9 @@
 package com.rattle.app.ui.screens
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -9,6 +11,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,12 +38,19 @@ import androidx.compose.material.icons.filled.BatterySaver
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.Widgets
@@ -51,6 +61,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -93,6 +104,7 @@ import com.rattle.app.ui.theme.NavyDeep
 import com.rattle.app.ui.theme.NavySurface
 import com.rattle.app.ui.theme.PaperCream
 import com.rattle.app.ui.viewmodel.SettingsViewModel
+import com.rattle.app.util.BiometricHelper
 
 @Composable
 fun SettingsScreen(
@@ -107,6 +119,26 @@ fun SettingsScreen(
     val isSyncing by viewModel.isSyncing.collectAsState()
     val syncResultMessage by viewModel.syncResultMessage.collectAsState()
     val actionMessage by viewModel.actionMessage.collectAsState()
+
+    val updateInfo by viewModel.updateInfo.collectAsState()
+    val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsState()
+    val isDownloadingUpdate by viewModel.isDownloadingUpdate.collectAsState()
+    val downloadProgress by viewModel.downloadProgress.collectAsState()
+    val downloadProgressText by viewModel.downloadProgressText.collectAsState()
+    val readyToInstallFile by viewModel.readyToInstallFile.collectAsState()
+
+    if (updateInfo != null) {
+        com.rattle.app.ui.components.UpdateAvailableDialog(
+            updateInfo = updateInfo!!,
+            isDownloading = isDownloadingUpdate,
+            downloadProgress = downloadProgress,
+            downloadProgressText = downloadProgressText,
+            readyToInstallFile = readyToInstallFile,
+            onDownloadClick = { url -> viewModel.startDownloadUpdate(context, url) },
+            onInstallClick = { viewModel.installDownloadedApk(context) },
+            onDismiss = { viewModel.dismissUpdateDialog() }
+        )
+    }
 
     var isWalletDialogVisible by remember { mutableStateOf(false) }
     var isBudgetDialogVisible by remember { mutableStateOf(false) }
@@ -136,6 +168,49 @@ fun SettingsScreen(
             } catch (e: Exception) {
                 Toast.makeText(context, "Failed to read backup file: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
             }
+        }
+    }
+
+    val audioPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            viewModel.setWakeWordEnabled(true)
+            ShakeService.start(context)
+            Toast.makeText(context, "Voice Wake-Word enabled! Say \"Hey Rattle\"", Toast.LENGTH_SHORT).show()
+        } else {
+            viewModel.setWakeWordEnabled(false)
+            Toast.makeText(context, "Microphone permission is required for Voice Wake-Word", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    val vaultFolderPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            try {
+                context.contentResolver.takePersistableUriPermission(uri, flags)
+            } catch (e: Exception) {
+                // Ignore if not grantable
+            }
+            viewModel.setObsidianVaultUri(uri.toString())
+        }
+    }
+
+    val isScanningSms by viewModel.isScanningSms.collectAsState()
+
+    val smsPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val granted = permissions[Manifest.permission.RECEIVE_SMS] == true ||
+                permissions[Manifest.permission.READ_SMS] == true
+        if (granted) {
+            viewModel.setBankSmsTrackingEnabled(true)
+            Toast.makeText(context, "Bank SMS Tracking enabled!", Toast.LENGTH_SHORT).show()
+        } else {
+            viewModel.setBankSmsTrackingEnabled(false)
+            Toast.makeText(context, "SMS permission is required to detect bank payments", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -387,7 +462,7 @@ fun SettingsScreen(
                                     viewModel.setShakeEnabled(enabled)
                                     if (enabled) {
                                         ShakeService.start(context)
-                                    } else {
+                                    } else if (userPrefs?.wakeWordEnabled != true) {
                                         ShakeService.stop(context)
                                     }
                                 },
@@ -752,7 +827,20 @@ fun SettingsScreen(
                             Switch(
                                 checked = wakeWordEnabled,
                                 onCheckedChange = { enabled ->
-                                    viewModel.setWakeWordEnabled(enabled)
+                                    if (enabled) {
+                                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                            viewModel.setWakeWordEnabled(true)
+                                            ShakeService.start(context)
+                                            Toast.makeText(context, "Voice Wake-Word enabled! Say \"Hey Rattle\"", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                        }
+                                    } else {
+                                        viewModel.setWakeWordEnabled(false)
+                                        if (userPrefs?.shakeEnabled != true) {
+                                            ShakeService.stop(context)
+                                        }
+                                    }
                                 },
                                 colors = SwitchDefaults.colors(
                                     checkedThumbColor = NavyDeep,
@@ -784,7 +872,238 @@ fun SettingsScreen(
                 }
             }
 
-            // 3. Google Sheets Sync Card
+            // 3. Security & Privacy Card
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = NavySurface),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, NavyCardBorder)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Security,
+                                contentDescription = "Security",
+                                tint = BrassGold,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "SECURITY & PRIVACY",
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                color = BrassGold,
+                                letterSpacing = 1.sp
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        val bioAvailable = BiometricHelper.isBiometricAvailable(context)
+                        val bioEnabled = userPrefs?.biometricLockEnabled == true
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Biometric App Lock",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = PaperCream
+                                )
+                                Text(
+                                    text = if (bioAvailable) "Lock Rattle with Fingerprint / Face / PIN" else "Hardware biometrics not detected (PIN fallback active)",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF94A3B8)
+                                )
+                            }
+                            Switch(
+                                checked = bioEnabled,
+                                onCheckedChange = { enabled ->
+                                    viewModel.setBiometricLockEnabled(enabled)
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = NavyDeep,
+                                    checkedTrackColor = BrassGold,
+                                    uncheckedThumbColor = Color(0xFF64748B),
+                                    uncheckedTrackColor = NavyCard
+                                )
+                            )
+                        }
+
+                        if (bioEnabled) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                text = "AUTO-LOCK TIMEOUT",
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp,
+                                color = BrassGoldLight,
+                                letterSpacing = 1.sp
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            val currentTimeout = userPrefs?.biometricLockTimeoutMins ?: 0
+                            val timeouts = listOf(0 to "Immediate", 1 to "1 min", 5 to "5 min", 15 to "15 min")
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                timeouts.forEach { (mins, label) ->
+                                    val isSelected = currentTimeout == mins
+                                    Surface(
+                                        color = if (isSelected) BrassGold else NavyCard,
+                                        shape = RoundedCornerShape(8.dp),
+                                        border = androidx.compose.foundation.BorderStroke(
+                                            1.dp,
+                                            if (isSelected) BrassGoldLight else NavyCardBorder
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable { viewModel.setBiometricLockTimeoutMins(mins) }
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            fontSize = 11.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (isSelected) NavyDeep else PaperCream,
+                                            modifier = Modifier.padding(vertical = 8.dp),
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. Obsidian Vault Sync Card
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = NavySurface),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, NavyCardBorder)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Description,
+                                contentDescription = "Obsidian Vault",
+                                tint = BrassGold,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "OBSIDIAN VAULT SYNC",
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                color = BrassGold,
+                                letterSpacing = 1.sp
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Automatically sync daily notes to your local Obsidian / Logseq Vault folder with frontmatter metadata & [[wikilinks]].",
+                            fontSize = 12.sp,
+                            color = Color(0xFF94A3B8),
+                            lineHeight = 16.sp
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        val vaultUri = userPrefs?.obsidianVaultUri ?: ""
+                        val hasVault = vaultUri.isNotBlank()
+
+                        Button(
+                            onClick = { vaultFolderPickerLauncher.launch(null) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (hasVault) NavyCard else BrassGold,
+                                contentColor = if (hasVault) BrassGold else NavyDeep
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            border = if (hasVault) androidx.compose.foundation.BorderStroke(1.dp, BrassGold) else null,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.FolderOpen,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (hasVault) "Change Vault Directory" else "Select Obsidian Vault Folder",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
+                        }
+
+                        if (hasVault) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Folder Connected: ${Uri.parse(vaultUri).lastPathSegment ?: "Vault"}",
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = IncomeSage
+                            )
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Auto-Export on Day Close",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = PaperCream
+                                    )
+                                    Text(
+                                        text = "Writes /Daily/YYYY-MM-DD.md when closing DayZero",
+                                        fontSize = 11.sp,
+                                        color = Color(0xFF94A3B8)
+                                    )
+                                }
+                                Switch(
+                                    checked = userPrefs?.obsidianAutoExportOnDayClose != false,
+                                    onCheckedChange = { viewModel.setObsidianAutoExport(it) },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = NavyDeep,
+                                        checkedTrackColor = BrassGold,
+                                        uncheckedThumbColor = Color(0xFF64748B),
+                                        uncheckedTrackColor = NavyCard
+                                    )
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            OutlinedButton(
+                                onClick = { viewModel.testObsidianVault(context, vaultUri) },
+                                shape = RoundedCornerShape(10.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, NavyCardBorder),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Test Connection & Write Sample Note", fontSize = 11.sp, color = BrassGoldLight)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 5. Google Sheets Sync Card
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -1009,7 +1328,360 @@ fun SettingsScreen(
                 }
             }
 
-            // 5. About Card with Developer Signature
+            // 5. Bank SMS & UPI Transaction Autopilot Card
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = NavySurface),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, NavyCardBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.CreditCard,
+                                contentDescription = "Bank SMS",
+                                tint = BrassGold,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "BANK SMS AUTOPILOT",
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                color = BrassGold,
+                                letterSpacing = 1.sp
+                            )
+                        }
+
+                        Text(
+                            text = "Auto-detect payment SMS from HDFC, SBI, ICICI, Axis, GPay & UPI",
+                            fontSize = 11.sp,
+                            color = Color(0xFF94A3B8)
+                        )
+
+                        // Privacy Badge
+                        Surface(
+                            color = NavyCard,
+                            shape = RoundedCornerShape(10.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, BrassGold.copy(alpha = 0.25f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "🔒 100% Local & Private",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp,
+                                    color = BrassGoldLight,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                                Text(
+                                    text = "• Zero SMS data leaves your phone",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF94A3B8)
+                                )
+                            }
+                        }
+
+                        // Toggle: Bank SMS Tracking
+                        val smsTrackingActive = userPrefs?.bankSmsTrackingEnabled == true
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Enable Bank SMS Tracking",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = PaperCream
+                                )
+                                Text(
+                                    text = "Listen for incoming debit & UPI transaction SMS",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF94A3B8)
+                                )
+                            }
+                            Switch(
+                                checked = smsTrackingActive,
+                                onCheckedChange = { enabled ->
+                                    if (enabled) {
+                                        val hasReceive = ContextCompat.checkSelfPermission(
+                                            context,
+                                            Manifest.permission.RECEIVE_SMS
+                                        ) == PackageManager.PERMISSION_GRANTED
+                                        val hasRead = ContextCompat.checkSelfPermission(
+                                            context,
+                                            Manifest.permission.READ_SMS
+                                        ) == PackageManager.PERMISSION_GRANTED
+
+                                        if (hasReceive && hasRead) {
+                                            viewModel.setBankSmsTrackingEnabled(true)
+                                        } else {
+                                            smsPermissionLauncher.launch(
+                                                arrayOf(
+                                                    Manifest.permission.RECEIVE_SMS,
+                                                    Manifest.permission.READ_SMS
+                                                )
+                                            )
+                                        }
+                                    } else {
+                                        viewModel.setBankSmsTrackingEnabled(false)
+                                    }
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = NavyDeep,
+                                    checkedTrackColor = BrassGold,
+                                    uncheckedThumbColor = Color(0xFF64748B),
+                                    uncheckedTrackColor = NavyCard
+                                )
+                            )
+                        }
+
+                        // Toggle: Interactive Notification
+                        if (smsTrackingActive) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "1-Tap Notification Logging",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = PaperCream
+                                    )
+                                    Text(
+                                        text = "Show [✓ Log Expense] button in status bar notification",
+                                        fontSize = 11.sp,
+                                        color = Color(0xFF94A3B8)
+                                    )
+                                }
+                                Switch(
+                                    checked = userPrefs?.bankSmsNotificationsEnabled ?: true,
+                                    onCheckedChange = { enabled ->
+                                        viewModel.setBankSmsNotificationsEnabled(enabled)
+                                    },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = NavyDeep,
+                                        checkedTrackColor = BrassGold,
+                                        uncheckedThumbColor = Color(0xFF64748B),
+                                        uncheckedTrackColor = NavyCard
+                                    )
+                                )
+                            }
+                        }
+
+                        // Action: Scan Recent Bank SMS (Past 48 Hours)
+                        Button(
+                            onClick = {
+                                val hasRead = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.READ_SMS
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (hasRead) {
+                                    viewModel.scanRecentBankSms(48)
+                                } else {
+                                    smsPermissionLauncher.launch(
+                                        arrayOf(
+                                            Manifest.permission.RECEIVE_SMS,
+                                            Manifest.permission.READ_SMS
+                                        )
+                                    )
+                                }
+                            },
+                            enabled = !isScanningSms,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = BrassGold,
+                                contentColor = NavyDeep
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp)
+                        ) {
+                            if (isScanningSms) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = NavyDeep
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Scanning Inbox...", fontWeight = FontWeight.Bold)
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Sms,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("SCAN RECENT SMS (PAST 48 HOURS)", fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 6. OTA Online Auto-Updates Card
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = NavySurface),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, NavyCardBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.SystemUpdate,
+                                contentDescription = "Updates",
+                                tint = BrassGold,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "ONLINE AUTO-UPDATES (OTA)",
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                color = BrassGold,
+                                letterSpacing = 1.sp
+                            )
+                        }
+
+                        Text(
+                            text = "Download & install updates directly from GitHub without cables",
+                            fontSize = 11.sp,
+                            color = Color(0xFF94A3B8)
+                        )
+
+                        // Current Version Row
+                        Surface(
+                            color = NavyCard,
+                            shape = RoundedCornerShape(12.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, NavyCardBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column {
+                                    Text(
+                                        text = "Current Installed Version",
+                                        fontSize = 11.sp,
+                                        color = Color(0xFF94A3B8),
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                    Text(
+                                        text = "Rattle v2.1.0 (Build 3)",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = PaperCream,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                }
+
+                                Surface(
+                                    color = BrassGold.copy(alpha = 0.15f),
+                                    shape = RoundedCornerShape(6.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, BrassGold.copy(alpha = 0.3f))
+                                ) {
+                                    Text(
+                                        text = "OTA ACTIVE",
+                                        color = BrassGold,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = FontFamily.Monospace,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Auto-Check Toggle
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Auto-Check on App Launch",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = PaperCream
+                                )
+                                Text(
+                                    text = "Silently check GitHub for new versions on startup",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF94A3B8)
+                                )
+                            }
+                            Switch(
+                                checked = userPrefs?.autoCheckUpdatesEnabled ?: true,
+                                onCheckedChange = { enabled ->
+                                    viewModel.setAutoCheckUpdatesEnabled(enabled)
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = NavyDeep,
+                                    checkedTrackColor = BrassGold,
+                                    uncheckedThumbColor = Color(0xFF64748B),
+                                    uncheckedTrackColor = NavyCard
+                                )
+                            )
+                        }
+
+                        // Check Now Action Button
+                        Button(
+                            onClick = { viewModel.checkForUpdates(context, isManualCheck = true) },
+                            enabled = !isCheckingUpdate && !isDownloadingUpdate,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = BrassGold,
+                                contentColor = NavyDeep
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp)
+                        ) {
+                            if (isCheckingUpdate) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = NavyDeep
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Checking GitHub...", fontWeight = FontWeight.Bold)
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.SystemUpdate,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("CHECK FOR UPDATES NOW", fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 6. About Card with Developer Signature
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -1031,7 +1703,7 @@ fun SettingsScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Native Offline Personal Expense Tracker v1.3",
+                            text = "Native Offline Personal Memory & Expense Ledger v2.0 (OTA Enabled)",
                             fontSize = 11.sp,
                             color = Color(0xFF94A3B8)
                         )

@@ -23,17 +23,13 @@ object VoiceExpenseParser {
 
     private val categoryKeywords = mapOf(
         ExpenseCategory.FOOD to listOf(
-            "food", "lunch", "dinner", "breakfast", "meal", "coffee", "tea", "snack",
-            "burger", "pizza", "restaurant", "cafe", "groceries", "supermarket", "subway",
-            "mcdonalds", "starbucks", "drink", "eat", "eating"
+            "food", "lunch", "dinner", "breakfast", "meal", "coffee", "coffees", "tea", "teas", "snack", "snacks",
+            "burger", "burgers", "pizza", "pizzas", "restaurant", "cafe", "groceries", "supermarket", "subway",
+            "mcdonalds", "starbucks", "drink", "drinks", "eat", "eating"
         ),
         ExpenseCategory.TRANSPORT to listOf(
             "transport", "taxi", "cab", "uber", "ola", "bus", "train", "metro", "fuel",
             "petrol", "diesel", "gas", "parking", "toll", "flight", "auto", "travel"
-        ),
-        ExpenseCategory.SHOPPING to listOf(
-            "shopping", "amazon", "flipkart", "clothes", "shoes", "dress", "shirt", "mall",
-            "electronics", "gadget", "store", "purchase", "bought"
         ),
         ExpenseCategory.BILLS to listOf(
             "bill", "bills", "electricity", "water", "rent", "recharge", "wifi", "internet",
@@ -44,8 +40,12 @@ object VoiceExpenseParser {
             "gym", "fitness", "dentist", "tablet", "pills"
         ),
         ExpenseCategory.FUN to listOf(
-            "fun", "movie", "cinema", "game", "gaming", "party", "drinks", "club",
+            "fun", "movie", "cinema", "game", "gaming", "party", "club",
             "beer", "pub", "concert", "vacation", "entertainment"
+        ),
+        ExpenseCategory.SHOPPING to listOf(
+            "shopping", "amazon", "flipkart", "clothes", "shoes", "dress", "shirt", "mall",
+            "electronics", "gadget", "store", "apparel"
         )
     )
 
@@ -59,11 +59,33 @@ object VoiceExpenseParser {
 
         // 1. Extract Amount
         var detectedAmount: Double? = null
-        val digitMatch = Regex("(\\d+(?:\\.\\d{1,2})?)").find(lower)
-        if (digitMatch != null) {
-            detectedAmount = digitMatch.groupValues[1].toDoubleOrNull()
-        } else {
-            // Check number words
+
+        // Priority A: Explicit currency symbols or currency words (e.g., "₹250", "rs 250", "$45.50", "340 rs", "150 rupees")
+        val currencyPattern = Regex("(?:(?:rs|inr|₹|[$€£])\\s*(\\d+(?:\\.\\d{1,2})?))|(?:(\\d+(?:\\.\\d{1,2})?)\\s*(?:rs|rupees|inr|bucks|dollars|₹|[$€£]))").find(lower)
+        if (currencyPattern != null) {
+            val amtStr = currencyPattern.groupValues[1].ifEmpty { currencyPattern.groupValues[2] }
+            detectedAmount = amtStr.toDoubleOrNull()
+        }
+
+        // Priority B: Contextual spending keywords (e.g., "for 250", "spent 450", "paid 120", "cost 80")
+        if (detectedAmount == null) {
+            val contextPattern = Regex("(?:(?:for|spent|paid|cost|costs)\\s+(?:(?:rs|inr|₹|[$€£])\\s*)?(\\d+(?:\\.\\d{1,2})?))").find(lower)
+            if (contextPattern != null) {
+                detectedAmount = contextPattern.groupValues[1].toDoubleOrNull()
+            }
+        }
+
+        // Priority C: General number sequence (e.g., "Lunch 150", "Taxi 45.50")
+        if (detectedAmount == null) {
+            val allNumbers = Regex("(\\d+(?:\\.\\d{1,2})?)").findAll(lower).mapNotNull { it.groupValues[1].toDoubleOrNull() }.toList()
+            if (allNumbers.isNotEmpty()) {
+                // If multiple numbers exist without contextual keywords, prefer the last number or largest
+                detectedAmount = if (allNumbers.size > 1) allNumbers.last() else allNumbers.first()
+            }
+        }
+
+        // Priority D: Number words fallback (e.g., "fifty electricity bill")
+        if (detectedAmount == null) {
             for ((word, value) in numberWords) {
                 if (lower.contains("\\b$word\\b".toRegex())) {
                     detectedAmount = value

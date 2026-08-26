@@ -83,7 +83,7 @@ fun MemoryScreen(
 ) {
     val context = LocalContext.current
     var selectedTabIndex by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Journal & Tasks", "Expense Ledger", "Search")
+    val tabs = listOf("Journal & Tasks", "Search")
 
     val journalItems by memoryViewModel.journalAndTasks.collectAsState()
     val filter by memoryViewModel.selectedFilter.collectAsState()
@@ -182,7 +182,7 @@ fun MemoryScreen(
                 val filteredItems = remember(journalItems, filter) {
                     when (filter) {
                         JournalFilter.ALL -> journalItems
-                        JournalFilter.THOUGHTS -> journalItems.filter { it.type == "JOURNAL" || it.type == "NOTE" }
+                        JournalFilter.THOUGHTS -> journalItems.filter { it.type == "JOURNAL" || it.type == "NOTE" || it.type == "IDEA" }
                         JournalFilter.TASKS -> journalItems.filter { it.type == "TASK" }
                     }
                 }
@@ -333,11 +333,6 @@ fun MemoryScreen(
             }
 
             1 -> {
-                // Expense Ledger Tab
-                LedgerScreen(viewModel = ledgerViewModel)
-            }
-
-            2 -> {
                 // Universal Search Tab
                 Column(modifier = Modifier.fillMaxSize()) {
                     OutlinedTextField(
