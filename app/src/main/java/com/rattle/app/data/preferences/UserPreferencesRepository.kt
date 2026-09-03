@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.rattle.app.data.model.GestureStyle
 import com.rattle.app.data.model.ShakeSensitivity
@@ -37,7 +38,11 @@ data class UserPreferences(
     val autoCheckUpdatesEnabled: Boolean,
     val customUpdateUrl: String,
     val bankSmsTrackingEnabled: Boolean,
-    val bankSmsNotificationsEnabled: Boolean
+    val bankSmsNotificationsEnabled: Boolean,
+    val oHapticsEnabled: Boolean = true,
+    val customCategories: Set<String> = emptySet(),
+    val themePaletteId: String = "VINTAGE_BRASS",
+    val customAccentHex: String = "#D4AF37"
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -61,6 +66,10 @@ class UserPreferencesRepository(private val context: Context) {
         val CUSTOM_UPDATE_URL = stringPreferencesKey("custom_update_url")
         val BANK_SMS_TRACKING_ENABLED = booleanPreferencesKey("bank_sms_tracking_enabled")
         val BANK_SMS_NOTIFICATIONS_ENABLED = booleanPreferencesKey("bank_sms_notifications_enabled")
+        val O_HAPTICS_ENABLED = booleanPreferencesKey("o_haptics_enabled")
+        val CUSTOM_CATEGORIES = stringSetPreferencesKey("custom_categories")
+        val THEME_PALETTE_ID = stringPreferencesKey("theme_palette_id")
+        val CUSTOM_ACCENT_HEX = stringPreferencesKey("custom_accent_hex")
     }
 
     val userPreferencesFlow: Flow<UserPreferences> = context.dataStore.data
@@ -74,7 +83,7 @@ class UserPreferencesRepository(private val context: Context) {
         .map { preferences ->
             val currency = preferences[PreferencesKeys.CURRENCY_SYMBOL] ?: "₹"
             val sensitivityStr = preferences[PreferencesKeys.SHAKE_SENSITIVITY] ?: "MEDIUM"
-            val gestureStyleStr = preferences[PreferencesKeys.GESTURE_STYLE] ?: "DOUBLE_FLICK"
+            val gestureStyleStr = preferences[PreferencesKeys.GESTURE_STYLE] ?: "MOTO_CHOP"
             val shakeEnabled = preferences[PreferencesKeys.SHAKE_ENABLED] ?: true
             val detectWhenScreenOff = preferences[PreferencesKeys.DETECT_WHEN_SCREEN_OFF] ?: false
             val floatingBubble = preferences[PreferencesKeys.FLOATING_BUBBLE_ENABLED] ?: false
@@ -92,6 +101,10 @@ class UserPreferencesRepository(private val context: Context) {
             val updateUrl = preferences[PreferencesKeys.CUSTOM_UPDATE_URL] ?: defaultManifestUrl
             val smsTracking = preferences[PreferencesKeys.BANK_SMS_TRACKING_ENABLED] ?: false
             val smsNotifs = preferences[PreferencesKeys.BANK_SMS_NOTIFICATIONS_ENABLED] ?: true
+            val oHaptics = preferences[PreferencesKeys.O_HAPTICS_ENABLED] ?: true
+            val customCats = preferences[PreferencesKeys.CUSTOM_CATEGORIES] ?: emptySet()
+            val themePalette = preferences[PreferencesKeys.THEME_PALETTE_ID] ?: "VINTAGE_BRASS"
+            val customAccent = preferences[PreferencesKeys.CUSTOM_ACCENT_HEX] ?: "#D4AF37"
 
             UserPreferences(
                 currencySymbol = currency,
@@ -111,7 +124,11 @@ class UserPreferencesRepository(private val context: Context) {
                 autoCheckUpdatesEnabled = autoCheck,
                 customUpdateUrl = updateUrl,
                 bankSmsTrackingEnabled = smsTracking,
-                bankSmsNotificationsEnabled = smsNotifs
+                bankSmsNotificationsEnabled = smsNotifs,
+                oHapticsEnabled = oHaptics,
+                customCategories = customCats,
+                themePaletteId = themePalette,
+                customAccentHex = customAccent
             )
         }
 
@@ -220,6 +237,36 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun updateBankSmsNotificationsEnabled(enabled: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[PreferencesKeys.BANK_SMS_NOTIFICATIONS_ENABLED] = enabled
+        }
+    }
+
+    suspend fun updateOHapticsEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.O_HAPTICS_ENABLED] = enabled
+        }
+    }
+
+    suspend fun addCustomCategory(category: String) {
+        if (category.isBlank()) return
+        context.dataStore.edit { preferences ->
+            val current = preferences[PreferencesKeys.CUSTOM_CATEGORIES] ?: emptySet()
+            preferences[PreferencesKeys.CUSTOM_CATEGORIES] = current + category.trim()
+        }
+    }
+
+    suspend fun removeCustomCategory(category: String) {
+        context.dataStore.edit { preferences ->
+            val current = preferences[PreferencesKeys.CUSTOM_CATEGORIES] ?: emptySet()
+            preferences[PreferencesKeys.CUSTOM_CATEGORIES] = current - category.trim()
+        }
+    }
+
+    suspend fun updateThemePalette(paletteId: String, customHex: String? = null) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.THEME_PALETTE_ID] = paletteId
+            if (customHex != null) {
+                preferences[PreferencesKeys.CUSTOM_ACCENT_HEX] = customHex
+            }
         }
     }
 }

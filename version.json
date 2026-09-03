@@ -1,7 +1,7 @@
 {
-  "versionCode": 3,
-  "versionName": "2.1.0",
-  "releaseDate": "2026-08-26",
-  "releaseNotes": "• Bank & UPI SMS Transaction Autopilot (auto-detects HDFC, SBI, ICICI, Axis, GPay payments)\n• 1-Tap Notification Shade Action buttons ([✓ Log Expense], [✏️ Edit], [✕ Dismiss])\n• Unlogged Bank Payments Inbox Review Card in Ledger\n• On-Demand Recent SMS Scanner (past 48 hours)\n• In-App Over-The-Air (OTA) 1-Tap Update System\n• Visual Analytics Hub (14-day spend curve & monthly pacing meters)\n• Hardware Biometric Privacy Shield (Fingerprint/Face/PIN)\n• Automated Obsidian Vault Daily Note Sync",
+  "versionCode": 7,
+  "versionName": "2.5.0",
+  "releaseDate": "2026-08-31",
+  "releaseNotes": "• High-Precision Multi-Pass Bill & Receipt OCR Engine (Indian GST, restaurant taxes, supermarket savings, pharmacy & thermal bills)\n• Automatic Net Payable / True Total matching with merchant & category auto-detection\n• Full UI/UX Color Palette Customizer (6 Presets + Custom Hex Picker)\n• Upgraded Voice Wake-Word Engine with Instant Ledger Quick Entry\n• Ultra-Compact Edge Side Widget & OnePlus 13 O-Haptics",
   "downloadUrl": "https://raw.githubusercontent.com/yeshwanthkumardomala/RattleApp/main/Rattle.apk"
 }

@@ -42,12 +42,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -61,6 +64,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -91,13 +95,17 @@ import com.rattle.app.ui.theme.BrassGold
 import com.rattle.app.ui.theme.BrassGoldDark
 import com.rattle.app.ui.theme.BrassGoldLight
 import com.rattle.app.ui.theme.LedgerInk
+import com.rattle.app.ui.theme.NavyCardBorder
 import com.rattle.app.ui.theme.NavyDeep
+import com.rattle.app.ui.theme.NavySurface
 import com.rattle.app.ui.theme.PaperCream
 import com.rattle.app.ui.theme.PaperCreamCard
 import com.rattle.app.ui.theme.PaperCreamDark
 import com.rattle.app.ui.theme.PaperLine
+import com.rattle.app.ui.theme.RattlePalettes
 import com.rattle.app.ui.theme.RattleTheme
 import com.rattle.app.util.MathEvaluator
+import com.rattle.app.util.OHapticsHelper
 import com.rattle.app.util.ReceiptScannerHelper
 import com.rattle.app.util.VoiceExpenseParser
 import kotlinx.coroutines.delay
@@ -128,9 +136,15 @@ class QuickAddActivity : ComponentActivity() {
         }
 
         setContent {
-            RattleTheme {
+            val userPrefs by repository.userPreferencesFlow.collectAsState(initial = null)
+            val currentPalette = remember(userPrefs?.themePaletteId, userPrefs?.customAccentHex) {
+                RattlePalettes.fromId(userPrefs?.themePaletteId, userPrefs?.customAccentHex)
+            }
+
+            RattleTheme(palette = currentPalette) {
                 QuickAddScreen(
                     repository = repository,
+                    activityIntent = intent,
                     onClose = { finish() },
                     onSaved = { msg ->
                         Toast.makeText(this@QuickAddActivity, msg, Toast.LENGTH_SHORT).show()
@@ -146,6 +160,7 @@ class QuickAddActivity : ComponentActivity() {
 @Composable
 private fun QuickAddScreen(
     repository: ExpenseRepository,
+    activityIntent: Intent,
     onClose: () -> Unit,
     onSaved: (String) -> Unit
 ) {
@@ -156,7 +171,9 @@ private fun QuickAddScreen(
     val currency = userPrefs?.currencySymbol ?: "₹"
 
     var amountText by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf(ExpenseCategory.FOOD) }
+    var selectedCategoryName by remember { mutableStateOf(ExpenseCategory.FOOD.displayName) }
+    var isAddCustomCategoryDialogOpen by remember { mutableStateOf(false) }
+    var newCustomCategoryText by remember { mutableStateOf("") }
 
     val defaultWallet = wallets.firstOrNull { it.isDefault } ?: wallets.firstOrNull()
     var selectedWalletId by remember { mutableStateOf(defaultWallet?.id ?: 1L) }
@@ -194,7 +211,7 @@ private fun QuickAddScreen(
                 if (parsed.amount != null) {
                     amountText = String.format(Locale.US, "%.2f", parsed.amount).replace(".00", "")
                 }
-                selectedCategory = parsed.category
+                selectedCategoryName = parsed.category.displayName
                 parsed.walletId?.let { selectedWalletId = it }
                 if (!parsed.note.isNullOrBlank()) {
                     noteText = parsed.note
@@ -214,11 +231,14 @@ private fun QuickAddScreen(
                 isScanningReceipt = false
 
                 if (parsed.amount != null) {
-                    amountText = String.format(Locale.US, "%.2f", parsed.amount)
+                    amountText = String.format(Locale.US, "%.2f", parsed.amount).replace(".00", "")
                     parsed.merchantName?.let { noteText = it }
-                    Toast.makeText(context, "Receipt scanned: $currency${parsed.amount}", Toast.LENGTH_SHORT).show()
+                    parsed.suggestedCategory?.let { selectedCategoryName = it.displayName }
+                    OHapticsHelper.playSuccessChime(context)
+                    Toast.makeText(context, "Receipt verified: $currency${parsed.amount}", Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(context, "Could not find total amount on receipt", Toast.LENGTH_LONG).show()
+                    OHapticsHelper.playWarningThud(context)
+                    Toast.makeText(context, "Could not find total bill amount on receipt", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -234,11 +254,14 @@ private fun QuickAddScreen(
                 isScanningReceipt = false
 
                 if (parsed.amount != null) {
-                    amountText = String.format(Locale.US, "%.2f", parsed.amount)
+                    amountText = String.format(Locale.US, "%.2f", parsed.amount).replace(".00", "")
                     parsed.merchantName?.let { noteText = it }
-                    Toast.makeText(context, "Receipt scanned: $currency${parsed.amount}", Toast.LENGTH_SHORT).show()
+                    parsed.suggestedCategory?.let { selectedCategoryName = it.displayName }
+                    OHapticsHelper.playSuccessChime(context)
+                    Toast.makeText(context, "Receipt verified: $currency${parsed.amount}", Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(context, "Could not find total amount on receipt", Toast.LENGTH_LONG).show()
+                    OHapticsHelper.playWarningThud(context)
+                    Toast.makeText(context, "Could not find total bill amount on receipt", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -260,6 +283,28 @@ private fun QuickAddScreen(
     }
 
     LaunchedEffect(Unit) {
+        val initialCommand = activityIntent.getStringExtra("spoken_command")
+        val triggerSource = activityIntent.getStringExtra("trigger_source")
+        if (!initialCommand.isNullOrBlank()) {
+            val parsed = VoiceExpenseParser.parse(initialCommand, wallets)
+            if (parsed.amount != null) {
+                amountText = String.format(Locale.US, "%.2f", parsed.amount).replace(".00", "")
+            }
+            selectedCategoryName = parsed.category.displayName
+            parsed.walletId?.let { selectedWalletId = it }
+            if (!parsed.note.isNullOrBlank()) {
+                noteText = parsed.note
+            }
+            Toast.makeText(context, "Voice input: \"$initialCommand\"", Toast.LENGTH_SHORT).show()
+        } else if (triggerSource == "voice_wake_word") {
+            try {
+                val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Say expense (e.g. 'Coffee 150' or 'Uber 350')")
+                }
+                speechLauncher.launch(speechIntent)
+            } catch (_: Exception) {}
+        }
         delay(200)
         focusRequester.requestFocus()
         keyboardController?.show()
@@ -271,15 +316,17 @@ private fun QuickAddScreen(
             coroutineScope.launch {
                 val res = repository.addExpense(
                     amt,
-                    selectedCategory.displayName,
+                    selectedCategoryName,
                     selectedWalletId,
                     noteText.ifEmpty { null }
                 )
+                OHapticsHelper.playSuccessChime(context)
                 val alertMsg = res.second?.message
                 val successMsg = if (alertMsg != null) "Expense recorded • $alertMsg" else "Expense recorded: $currency$amt"
                 onSaved(successMsg)
             }
         } else {
+            OHapticsHelper.playWarningThud(context)
             isAmountError = true
         }
     }
@@ -523,7 +570,7 @@ private fun QuickAddScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     ExpenseCategory.entries.forEach { category ->
-                        val isSelected = selectedCategory == category
+                        val isSelected = selectedCategoryName.equals(category.displayName, ignoreCase = true)
                         val chipBg = if (isSelected) category.color else PaperCreamDark
                         val chipTextColor = if (isSelected) Color.White else NavyDeep
 
@@ -536,7 +583,10 @@ private fun QuickAddScreen(
                                     if (isSelected) category.color else PaperLine,
                                     RoundedCornerShape(16.dp)
                                 )
-                                .clickable { selectedCategory = category }
+                                .clickable {
+                                    OHapticsHelper.playKeyTick(context)
+                                    selectedCategoryName = category.displayName
+                                }
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -554,6 +604,74 @@ private fun QuickAddScreen(
                                 color = chipTextColor
                             )
                         }
+                    }
+
+                    // Custom user categories
+                    val customCats = userPrefs?.customCategories ?: emptySet()
+                    customCats.forEach { customCat ->
+                        val isSelected = selectedCategoryName.equals(customCat, ignoreCase = true)
+                        val chipBg = if (isSelected) BrassGold else PaperCreamDark
+                        val chipTextColor = if (isSelected) NavyDeep else NavyDeep
+
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(chipBg)
+                                .border(
+                                    1.dp,
+                                    if (isSelected) BrassGoldLight else PaperLine,
+                                    RoundedCornerShape(16.dp)
+                                )
+                                .clickable {
+                                    OHapticsHelper.playKeyTick(context)
+                                    selectedCategoryName = customCat
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Label,
+                                contentDescription = customCat,
+                                tint = if (isSelected) NavyDeep else BrassGold,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = customCat,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = chipTextColor
+                            )
+                        }
+                    }
+
+                    // + Custom Category Button
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(PaperCreamDark)
+                            .border(1.dp, BrassGoldDark.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+                            .clickable {
+                                OHapticsHelper.playKeyTick(context)
+                                newCustomCategoryText = ""
+                                isAddCustomCategoryDialogOpen = true
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Add custom category",
+                            tint = BrassGoldDark,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Custom",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = BrassGoldDark
+                        )
                     }
                 }
 
@@ -659,5 +777,66 @@ private fun QuickAddScreen(
                 }
             }
         }
+    }
+
+    if (isAddCustomCategoryDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { isAddCustomCategoryDialogOpen = false },
+            title = {
+                Text(
+                    text = "Add Custom Category",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    color = PaperCream
+                )
+            },
+            text = {
+                Column {
+                    Text(
+                        text = "Enter a name for your custom category (e.g. Gym, Fuel, Pets):",
+                        fontSize = 12.sp,
+                        color = Color(0xFF94A3B8)
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = newCustomCategoryText,
+                        onValueChange = { newCustomCategoryText = it },
+                        singleLine = true,
+                        placeholder = { Text("Category name") },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = BrassGold,
+                            unfocusedBorderColor = NavyCardBorder,
+                            focusedTextColor = PaperCream,
+                            unfocusedTextColor = PaperCream
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val trimmed = newCustomCategoryText.trim()
+                        if (trimmed.isNotEmpty()) {
+                            coroutineScope.launch {
+                                repository.addCustomCategory(trimmed)
+                            }
+                            selectedCategoryName = trimmed
+                            OHapticsHelper.playKeyTick(context)
+                        }
+                        isAddCustomCategoryDialogOpen = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = BrassGold, contentColor = NavyDeep)
+                ) {
+                    Text("Add", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { isAddCustomCategoryDialogOpen = false }) {
+                    Text("Cancel", color = Color(0xFF94A3B8))
+                }
+            },
+            containerColor = NavySurface
+        )
     }
 }

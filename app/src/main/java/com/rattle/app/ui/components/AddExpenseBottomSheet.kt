@@ -159,11 +159,14 @@ fun AddExpenseBottomSheet(
                 isScanningReceipt = false
 
                 if (parsed.amount != null) {
-                    amountText = String.format(Locale.US, "%.2f", parsed.amount)
+                    amountText = String.format(Locale.US, "%.2f", parsed.amount).replace(".00", "")
                     parsed.merchantName?.let { noteText = it }
-                    Toast.makeText(context, "Receipt scanned: $currencySymbol${parsed.amount}", Toast.LENGTH_SHORT).show()
+                    parsed.suggestedCategory?.let { selectedCategory = it }
+                    com.rattle.app.util.OHapticsHelper.playSuccessChime(context)
+                    Toast.makeText(context, "Receipt verified: $currencySymbol${parsed.amount}", Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(context, "Could not find total amount on receipt", Toast.LENGTH_LONG).show()
+                    com.rattle.app.util.OHapticsHelper.playWarningThud(context)
+                    Toast.makeText(context, "Could not find total bill amount on receipt", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -179,11 +182,14 @@ fun AddExpenseBottomSheet(
                 isScanningReceipt = false
 
                 if (parsed.amount != null) {
-                    amountText = String.format(Locale.US, "%.2f", parsed.amount)
+                    amountText = String.format(Locale.US, "%.2f", parsed.amount).replace(".00", "")
                     parsed.merchantName?.let { noteText = it }
-                    Toast.makeText(context, "Receipt scanned: $currencySymbol${parsed.amount}", Toast.LENGTH_SHORT).show()
+                    parsed.suggestedCategory?.let { selectedCategory = it }
+                    com.rattle.app.util.OHapticsHelper.playSuccessChime(context)
+                    Toast.makeText(context, "Receipt verified: $currencySymbol${parsed.amount}", Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(context, "Could not find total amount on receipt", Toast.LENGTH_LONG).show()
+                    com.rattle.app.util.OHapticsHelper.playWarningThud(context)
+                    Toast.makeText(context, "Could not find total bill amount on receipt", Toast.LENGTH_LONG).show()
                 }
             }
         }

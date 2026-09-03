@@ -154,9 +154,12 @@ graph TB
 ---
 
 ### 6. 🎙️ Ambient Capture & Hardware Gestures
-* **Direction-Reversal Wrist Flick (`ShakeDetector.kt`)**:
-  * Dual-phase gesture: quick flick to the right immediately reversed to the left within 50ms–380ms.
-  * Linear acceleration high-pass filter eliminates false positives from walking or typing.
+* **Moto Edge 50 Double Chop & Twist (`ShakeDetector.kt`)**:
+  * **Moto Double Chop (Chop Twice)**: Two quick downward/forward karate-chop motions (just like Motorola Edge 50 Fusion).
+  * **Moto Quick Twist**: Two rapid wrist twists to trigger quick capture.
+  * **Simple Quick Shake**: Fast single-handed shake tuned for large displays like OnePlus 13.
+  * **O-Haptics Feedback**: High-fidelity tactile feedback utilizing modern linear vibration motors.
+  * Linear acceleration + Gyroscope sensor fusion with high-pass filtering eliminates false positives from walking or typing.
 * **Low-Power Voice Wake-Word ("Hey Rattle") (`WakeWordDetector.kt`)**:
   * Background acoustic energy VAD listener triggering instant speech recording.
 * **Compound Multi-Action Voice Engine (`VoiceExpenseParser.kt`)**:

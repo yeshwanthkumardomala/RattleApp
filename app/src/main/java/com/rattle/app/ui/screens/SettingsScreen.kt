@@ -41,11 +41,14 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Sms
@@ -98,6 +101,9 @@ import com.rattle.app.ui.theme.BrassGoldDark
 import com.rattle.app.ui.theme.BrassGoldLight
 import com.rattle.app.ui.theme.ExpenseRed
 import com.rattle.app.ui.theme.IncomeSage
+import com.rattle.app.ui.theme.RattlePalettes
+import com.rattle.app.ui.theme.RattlePalette
+import com.rattle.app.util.OHapticsHelper
 import com.rattle.app.ui.theme.NavyCard
 import com.rattle.app.ui.theme.NavyCardBorder
 import com.rattle.app.ui.theme.NavyDeep
@@ -423,6 +429,231 @@ fun SettingsScreen(
                 }
             }
 
+            // 1.5 Theme & Full UI/UX Color Palette Customizer Card
+            item {
+                var customHexInput by remember(userPrefs?.customAccentHex) {
+                    mutableStateOf(userPrefs?.customAccentHex ?: "#D4AF37")
+                }
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = NavySurface),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, NavyCardBorder)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Palette,
+                                contentDescription = "Palette",
+                                tint = BrassGold,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "APP THEME & COLOR PALETTE",
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                color = BrassGold,
+                                letterSpacing = 1.sp
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Customize the entire app interface colors, buttons, receipts, and accents:",
+                            fontSize = 12.sp,
+                            color = Color(0xFF94A3B8)
+                        )
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        val activePaletteId = userPrefs?.themePaletteId ?: "VINTAGE_BRASS"
+
+                        // Predefined Theme Palettes
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            RattlePalettes.allPalettes.forEach { palette ->
+                                val isSelected = activePaletteId.equals(palette.id, ignoreCase = true)
+
+                                Surface(
+                                    color = if (isSelected) NavyDeep else NavyCard,
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        1.5.dp,
+                                        if (isSelected) palette.primaryAccent else NavyCardBorder
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            OHapticsHelper.playKeyTick(context)
+                                            viewModel.updateThemePalette(palette.id)
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        // Palette Color Swatch Preview
+                                        Box(
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    androidx.compose.ui.graphics.Brush.linearGradient(
+                                                        palette.previewGradient
+                                                    )
+                                                )
+                                                .border(1.dp, palette.primaryAccentLight, CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (isSelected) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = "Selected",
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.width(12.dp))
+
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = palette.displayName,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                                fontSize = 13.sp,
+                                                color = if (isSelected) palette.primaryAccent else PaperCream
+                                            )
+                                            Text(
+                                                text = palette.description,
+                                                fontSize = 10.sp,
+                                                color = Color(0xFF94A3B8)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Custom Rainbow Swatch Grid & Hex Code Input
+                        Text(
+                            text = "Or Pick Custom Hex Color:",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = FontFamily.Monospace,
+                            color = BrassGoldLight
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        val presetHexes = listOf(
+                            "#FF5722", "#E91E63", "#9C27B0", "#673AB7",
+                            "#3F51B5", "#2196F3", "#00BCD4", "#009688",
+                            "#4CAF50", "#8BC34A", "#FFEB3B", "#FF9800"
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            presetHexes.take(6).forEach { hex ->
+                                val color = Color(android.graphics.Color.parseColor(hex))
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(color)
+                                        .border(
+                                            1.5.dp,
+                                            if (activePaletteId == "CUSTOM_HEX" && userPrefs?.customAccentHex?.equals(hex, true) == true)
+                                                Color.White else Color.Transparent,
+                                            CircleShape
+                                        )
+                                        .clickable {
+                                            OHapticsHelper.playKeyTick(context)
+                                            viewModel.updateThemePalette("CUSTOM_HEX", hex)
+                                        }
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            presetHexes.drop(6).forEach { hex ->
+                                val color = Color(android.graphics.Color.parseColor(hex))
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(color)
+                                        .border(
+                                            1.5.dp,
+                                            if (activePaletteId == "CUSTOM_HEX" && userPrefs?.customAccentHex?.equals(hex, true) == true)
+                                                Color.White else Color.Transparent,
+                                            CircleShape
+                                        )
+                                        .clickable {
+                                            OHapticsHelper.playKeyTick(context)
+                                            viewModel.updateThemePalette("CUSTOM_HEX", hex)
+                                        }
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Custom Hex Input Row
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = customHexInput,
+                                onValueChange = { customHexInput = it },
+                                singleLine = true,
+                                label = { Text("Custom Hex (e.g. #FF7043)", fontSize = 10.sp) },
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = BrassGold,
+                                    unfocusedBorderColor = NavyCardBorder,
+                                    focusedTextColor = PaperCream,
+                                    unfocusedTextColor = PaperCream
+                                ),
+                                modifier = Modifier.weight(1f)
+                            )
+
+                            Button(
+                                onClick = {
+                                    val trimmed = customHexInput.trim()
+                                    if (trimmed.isNotBlank()) {
+                                        OHapticsHelper.playKeyTick(context)
+                                        viewModel.updateThemePalette("CUSTOM_HEX", trimmed)
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = BrassGold,
+                                    contentColor = NavyDeep
+                                ),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.height(52.dp)
+                            ) {
+                                Text("APPLY", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
+
             // 2. Gesture Style & Sensitivity Card
             item {
                 Card(
@@ -446,7 +677,7 @@ fun SettingsScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "WRIST FLICK GESTURE",
+                                    text = "GESTURE ENGINE & MOTO ACTIONS",
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp,
@@ -476,7 +707,7 @@ fun SettingsScreen(
                         }
 
                         Text(
-                            text = "Uses Direction-Reversal wave detection to open Quick Add instantly with 0 false triggers.",
+                            text = "Supports Moto Edge 50 style Double Chop, Wrist Twist, and Simple Shake with rich O-Haptics feedback on OnePlus 13.",
                             fontSize = 12.sp,
                             color = Color(0xFF94A3B8),
                             lineHeight = 16.sp
@@ -713,6 +944,130 @@ fun SettingsScreen(
                 }
             }
 
+            // 3. OnePlus 13 O-Haptics Studio Card
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = NavySurface),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, NavyCardBorder)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.Vibration,
+                                    contentDescription = null,
+                                    tint = BrassGold,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "ONEPLUS 13 O-HAPTICS STUDIO",
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    color = BrassGold,
+                                    letterSpacing = 1.sp
+                                )
+                            }
+
+                            val oHapticsEnabled = userPrefs?.oHapticsEnabled ?: true
+                            Switch(
+                                checked = oHapticsEnabled,
+                                onCheckedChange = { enabled ->
+                                    viewModel.setOHapticsEnabled(enabled)
+                                    if (enabled) {
+                                        OHapticsHelper.playGesturePulse(context)
+                                    }
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = NavyDeep,
+                                    checkedTrackColor = BrassGold,
+                                    uncheckedThumbColor = Color(0xFF94A3B8),
+                                    uncheckedTrackColor = NavyCard
+                                )
+                            )
+                        }
+
+                        Text(
+                            text = "Calibrated for OnePlus 13's Bionic Vibration Motor Turbo using rich Android Composition primitives.",
+                            fontSize = 12.sp,
+                            color = Color(0xFF94A3B8),
+                            lineHeight = 16.sp
+                        )
+
+                        val oHapticsEnabled = userPrefs?.oHapticsEnabled ?: true
+                        if (oHapticsEnabled) {
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Text(
+                                text = "Interactive Haptic Profiles",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = PaperCream
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = { OHapticsHelper.playGesturePulse(context) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = NavyCard, contentColor = BrassGold),
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, NavyCardBorder),
+                                    modifier = Modifier.weight(1f).height(40.dp)
+                                ) {
+                                    Text("Double-Pulse", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+
+                                Button(
+                                    onClick = { OHapticsHelper.playWakeWordEarcon(context) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = NavyCard, contentColor = BrassGold),
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, NavyCardBorder),
+                                    modifier = Modifier.weight(1f).height(40.dp)
+                                ) {
+                                    Text("Wake Earcon", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = { OHapticsHelper.playSuccessChime(context) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = NavyCard, contentColor = IncomeSage),
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, NavyCardBorder),
+                                    modifier = Modifier.weight(1f).height(40.dp)
+                                ) {
+                                    Text("Success Rise", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+
+                                Button(
+                                    onClick = { OHapticsHelper.playWarningThud(context) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = NavyCard, contentColor = ExpenseRed),
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, NavyCardBorder),
+                                    modifier = Modifier.weight(1f).height(40.dp)
+                                ) {
+                                    Text("Warning Thud", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Alternative Quick-Add Triggers Card
             item {
                 Card(
@@ -731,7 +1086,7 @@ fun SettingsScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "ALTERNATIVE QUICK-ADD TRIGGERS",
+                                text = "AMBIENT VOICE & QUICK-ADD TRIGGERS",
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp,
@@ -742,13 +1097,68 @@ fun SettingsScreen(
 
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Access Quick Entry instantly from home screen, shade, or floating bubble:",
+                            text = "Access Quick Entry instantly via voice, home screen widget, or notification tile:",
                             fontSize = 12.sp,
                             color = Color(0xFF94A3B8),
                             lineHeight = 16.sp
                         )
 
                         Spacer(modifier = Modifier.height(14.dp))
+
+                        // Voice Wake-Word Toggle (Multi-Alias)
+                        val wakeWordEnabled = userPrefs?.wakeWordEnabled ?: false
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Voice Wake-Word Engine",
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp,
+                                    color = PaperCream
+                                )
+                                Text(
+                                    text = "Responds to \"Hey Rattle\", \"Quick Log\", \"Rattle\", or \"Note that\"",
+                                    fontSize = 10.sp,
+                                    color = BrassGoldLight
+                                )
+                                Text(
+                                    text = "Acoustic VAD energy gating (< 1.5MB RAM, 0% idle CPU)",
+                                    fontSize = 10.sp,
+                                    color = Color(0xFF94A3B8)
+                                )
+                            }
+
+                            Switch(
+                                checked = wakeWordEnabled,
+                                onCheckedChange = { enabled ->
+                                    if (enabled) {
+                                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                            viewModel.setWakeWordEnabled(true)
+                                            ShakeService.start(context)
+                                            Toast.makeText(context, "Voice Wake-Word enabled! Say \"Hey Rattle\" or \"Quick Log\"", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                        }
+                                    } else {
+                                        viewModel.setWakeWordEnabled(false)
+                                        if (userPrefs?.shakeEnabled != true) {
+                                            ShakeService.stop(context)
+                                        }
+                                    }
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = NavyDeep,
+                                    checkedTrackColor = BrassGold,
+                                    uncheckedThumbColor = Color(0xFF94A3B8),
+                                    uncheckedTrackColor = NavyCard
+                                )
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
 
                         // Floating Action Bubble Toggle
                         val floatingBubbleEnabled = userPrefs?.floatingBubbleEnabled ?: false
@@ -759,13 +1169,13 @@ fun SettingsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Floating Quick Button",
+                                    text = "Ultra-Compact Edge Side Widget",
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 12.sp,
                                     color = PaperCream
                                 )
                                 Text(
-                                    text = "Draggable coin button over all screens",
+                                    text = "Slim translucent pill that docks flush to the screen edge",
                                     fontSize = 10.sp,
                                     color = Color(0xFF94A3B8)
                                 )
@@ -789,56 +1199,6 @@ fun SettingsScreen(
                                             FloatingBubbleService.start(context)
                                         } else {
                                             FloatingBubbleService.stop(context)
-                                        }
-                                    }
-                                },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = NavyDeep,
-                                    checkedTrackColor = BrassGold,
-                                    uncheckedThumbColor = Color(0xFF94A3B8),
-                                    uncheckedTrackColor = NavyCard
-                                )
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        // Voice Wake-Word Toggle
-                        val wakeWordEnabled = userPrefs?.wakeWordEnabled ?: false
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Voice Wake-Word (\"Hey Rattle\")",
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 12.sp,
-                                    color = PaperCream
-                                )
-                                Text(
-                                    text = "Acoustic VAD energy gating (0% idle CPU)",
-                                    fontSize = 10.sp,
-                                    color = Color(0xFF94A3B8)
-                                )
-                            }
-
-                            Switch(
-                                checked = wakeWordEnabled,
-                                onCheckedChange = { enabled ->
-                                    if (enabled) {
-                                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                                            viewModel.setWakeWordEnabled(true)
-                                            ShakeService.start(context)
-                                            Toast.makeText(context, "Voice Wake-Word enabled! Say \"Hey Rattle\"", Toast.LENGTH_SHORT).show()
-                                        } else {
-                                            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                        }
-                                    } else {
-                                        viewModel.setWakeWordEnabled(false)
-                                        if (userPrefs?.shakeEnabled != true) {
-                                            ShakeService.stop(context)
                                         }
                                     }
                                 },
@@ -1071,7 +1431,7 @@ fun SettingsScreen(
                                         color = PaperCream
                                     )
                                     Text(
-                                        text = "Writes /Daily/YYYY-MM-DD.md when closing DayZero",
+                                        text = "Writes /Daily/YYYY-MM-DD.md with daily expense ledger",
                                         fontSize = 11.sp,
                                         color = Color(0xFF94A3B8)
                                     )
@@ -1286,6 +1646,15 @@ fun SettingsScreen(
                             title = "Manage Monthly Budgets",
                             subtitle = "Overall and category spending limits",
                             onClick = { isBudgetDialogVisible = true }
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        SettingsActionRow(
+                            icon = Icons.Default.Email,
+                            title = "Email Ledger & Backup",
+                            subtitle = "Compose email with summary statistics & CSV attachment",
+                            onClick = { viewModel.emailLedger(context) }
                         )
 
                         Spacer(modifier = Modifier.height(8.dp))

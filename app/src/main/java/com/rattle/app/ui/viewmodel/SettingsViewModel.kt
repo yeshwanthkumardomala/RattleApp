@@ -223,6 +223,16 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun emailLedger(context: Context) {
+        viewModelScope.launch {
+            try {
+                repository.emailLedger(context)
+            } catch (e: Exception) {
+                _actionMessage.value = "Email dispatch failed: ${e.localizedMessage}"
+            }
+        }
+    }
+
     fun restoreFromJson(jsonString: String) {
         viewModelScope.launch {
             val result = repository.restoreFromJson(jsonString)
@@ -384,6 +394,20 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setBankSmsNotificationsEnabled(enabled: Boolean) {
         viewModelScope.launch {
             repository.updateBankSmsNotificationsEnabled(enabled)
+        }
+    }
+
+    fun setOHapticsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.updateOHapticsEnabled(enabled)
+            _actionMessage.value = if (enabled) "OnePlus 13 O-Haptics enabled 📳" else "O-Haptics disabled"
+        }
+    }
+
+    fun updateThemePalette(paletteId: String, customHex: String? = null) {
+        viewModelScope.launch {
+            repository.updateThemePalette(paletteId, customHex)
+            _actionMessage.value = "Theme palette applied ✨"
         }
     }
 }

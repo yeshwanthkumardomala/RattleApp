@@ -14,12 +14,9 @@ import kotlinx.coroutines.launch
         ExpenseEntity::class,
         WalletEntity::class,
         BudgetEntity::class,
-        ProjectEntity::class,
-        ActivityEntity::class,
-        TodaySessionEntity::class,
         PendingTransactionEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -27,9 +24,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun expenseDao(): ExpenseDao
     abstract fun walletDao(): WalletDao
     abstract fun budgetDao(): BudgetDao
-    abstract fun projectDao(): ProjectDao
-    abstract fun activityDao(): ActivityDao
-    abstract fun todaySessionDao(): TodaySessionDao
     abstract fun pendingTransactionDao(): PendingTransactionDao
 
     companion object {
@@ -55,6 +49,14 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS activities")
+                db.execSQL("DROP TABLE IF EXISTS projects")
+                db.execSQL("DROP TABLE IF EXISTS today_sessions")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -63,7 +65,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "rattle_database"
                 )
                     .addCallback(DatabaseCallback())
-                    .addMigrations(MIGRATION_2_3)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
                     .fallbackToDestructiveMigration()
                     .build()
                 INSTANCE = instance
@@ -84,62 +86,6 @@ abstract class AppDatabase : RoomDatabase() {
                                     colorHex = "#D4AF37",
                                     isDefault = true,
                                     createdAt = System.currentTimeMillis()
-                                )
-                            )
-                        }
-
-                        // Prepopulate initial starter project "XT Plotter"
-                        if (database.projectDao().getProjectCount() == 0) {
-                            val now = System.currentTimeMillis()
-                            val dateFmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT)
-
-                            val t1 = now - 8 * 86400000L
-                            val t2 = now - 5 * 86400000L
-                            val t3 = now - 2 * 86400000L
-
-                            val projectId = database.projectDao().insertProject(
-                                ProjectEntity(
-                                    name = "XT Plotter",
-                                    description = "Automated CNC Pen Plotter & Robotic Arm",
-                                    status = "ACTIVE",
-                                    progressPercent = 80,
-                                    createdAt = now - 12 * 86400000L
-                                )
-                            )
-                            database.activityDao().insertActivity(
-                                ActivityEntity(
-                                    projectId = projectId,
-                                    projectName = "XT Plotter",
-                                    content = "Mechanical assembly completed",
-                                    type = "MILESTONE",
-                                    timestamp = t1,
-                                    isCompleted = true,
-                                    dayClosed = true,
-                                    dateKey = dateFmt.format(java.util.Date(t1))
-                                )
-                            )
-                            database.activityDao().insertActivity(
-                                ActivityEntity(
-                                    projectId = projectId,
-                                    projectName = "XT Plotter",
-                                    content = "Motor system completed & calibrated",
-                                    type = "ACCOMPLISHMENT",
-                                    timestamp = t2,
-                                    isCompleted = true,
-                                    dayClosed = true,
-                                    dateKey = dateFmt.format(java.util.Date(t2))
-                                )
-                            )
-                            database.activityDao().insertActivity(
-                                ActivityEntity(
-                                    projectId = projectId,
-                                    projectName = "XT Plotter",
-                                    content = "Camera integrated for computer vision",
-                                    type = "MILESTONE",
-                                    timestamp = t3,
-                                    isCompleted = true,
-                                    dayClosed = true,
-                                    dateKey = dateFmt.format(java.util.Date(t3))
                                 )
                             )
                         }

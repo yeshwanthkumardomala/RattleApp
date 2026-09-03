@@ -433,4 +433,27 @@ class ExpenseRepository(private val context: Context) {
     suspend fun updateBankSmsNotificationsEnabled(enabled: Boolean) {
         preferencesRepository.updateBankSmsNotificationsEnabled(enabled)
     }
+
+    suspend fun updateOHapticsEnabled(enabled: Boolean) {
+        preferencesRepository.updateOHapticsEnabled(enabled)
+    }
+
+    suspend fun addCustomCategory(category: String) {
+        preferencesRepository.addCustomCategory(category)
+    }
+
+    suspend fun removeCustomCategory(category: String) {
+        preferencesRepository.removeCustomCategory(category)
+    }
+
+    suspend fun updateThemePalette(paletteId: String, customHex: String? = null) {
+        preferencesRepository.updateThemePalette(paletteId, customHex)
+    }
+
+    suspend fun emailLedger(context: Context) {
+        val expenses = allExpensesFlow.first()
+        val wallets = allWalletsFlow.first()
+        val currency = userPreferencesFlow.first().currencySymbol
+        ExportImportHelper.emailLedgerReport(context, expenses, wallets, currency)
+    }
 }

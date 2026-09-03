@@ -365,8 +365,8 @@ fun HelpGuideScreen(
 
                         TriggerItem(
                             number = "1",
-                            title = "Wrist Double-Flick Gesture",
-                            desc = "Flick your wrist twice firmly (like checking time twice). Direction-Reversal engine prevents false triggers."
+                            title = "Moto Double Chop / Wrist Gestures",
+                            desc = "Chop phone twice downwards (Moto Edge 50 style) or twist wrist to open Quick Add instantly with rich O-Haptics."
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         TriggerItem(
@@ -471,16 +471,16 @@ fun HelpGuideScreen(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        // OnePlus / OPPO / Realme
+                        // OnePlus / OPPO / Realme (OxygenOS 15 & 16 / ColorOS)
                         BrandAccordion(
-                            brandName = "OnePlus / OPPO / Realme (OxygenOS / ColorOS)",
+                            brandName = "OnePlus 13 (OxygenOS 16 / Trinity Engine)",
                             isExpanded = expandedBrand == "oneplus",
                             onToggle = { expandedBrand = if (expandedBrand == "oneplus") null else "oneplus" },
                             steps = listOf(
                                 "Long press Rattle app icon -> Tap (i) App Info.",
-                                "Tap 'Battery Usage'.",
-                                "Enable 'Allow background activity' and 'Allow auto-launch'.",
-                                "In recent apps overview, lock Rattle (padlock icon)."
+                                "Tap 'Battery Usage' -> Enable 'Allow background activity' and 'Allow auto-launch'.",
+                                "In App Info -> Tap 'Display over other apps' (or Special Permissions) -> Allow. This allows Moto Chop to instantly open Quick Capture over any screen.",
+                                "In Recent Apps overview, tap the 3 dots on Rattle -> Tap 'Lock' (padlock icon) to keep Trinity Engine from clearing the gesture listener."
                             ),
                             onOpenSettings = {
                                 openAppInfoSettings(context)

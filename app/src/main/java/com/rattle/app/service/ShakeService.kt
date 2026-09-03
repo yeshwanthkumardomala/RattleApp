@@ -21,7 +21,6 @@ import androidx.core.content.ContextCompat
 import com.rattle.app.MainActivity
 import com.rattle.app.QuickAddActivity
 import com.rattle.app.data.preferences.UserPreferencesRepository
-import com.rattle.app.data.repository.ActivityRepository
 import com.rattle.app.sensor.ShakeDetector
 import com.rattle.app.sensor.WakeWordDetector
 import kotlinx.coroutines.CoroutineScope
@@ -37,7 +36,6 @@ class ShakeService : Service() {
     private var wakeWordDetector: WakeWordDetector? = null
     private val serviceScope = CoroutineScope(Dispatchers.Main + Job())
     private lateinit var prefsRepo: UserPreferencesRepository
-    private lateinit var activityRepository: ActivityRepository
     private var detectWhenScreenOff = false
     private var isScreenOn = true
     private var wakeWordEnabled = false
@@ -68,7 +66,6 @@ class ShakeService : Service() {
     override fun onCreate() {
         super.onCreate()
         prefsRepo = UserPreferencesRepository(this)
-        activityRepository = ActivityRepository(this)
 
         try {
             createServiceNotificationChannel()
@@ -118,19 +115,7 @@ class ShakeService : Service() {
         shakeDetector?.register()
 
         wakeWordDetector = WakeWordDetector(this) { spokenCommand ->
-            serviceScope.launch {
-                val classifiedList = activityRepository.captureUniversalInputBatch(spokenCommand)
-                val summary = if (classifiedList.size > 1) {
-                    "Logged ${classifiedList.size} items"
-                } else {
-                    "Logged: ${classifiedList.firstOrNull()?.cleanContent ?: spokenCommand}"
-                }
-                Toast.makeText(
-                    applicationContext,
-                    summary,
-                    Toast.LENGTH_LONG
-                ).show()
-            }
+            launchQuickAddForVoice(spokenCommand)
         }
 
         // Register screen state receiver
@@ -147,7 +132,8 @@ class ShakeService : Service() {
 
                 shakeDetector?.setEnabled(prefs.shakeEnabled)
                 shakeDetector?.setSensitivity(prefs.shakeSensitivity)
-                shakeDetector?.setGestureStyle(prefs.gestureStyle)
+                val activeStyle = prefs.gestureStyle
+                shakeDetector?.setGestureStyle(activeStyle)
 
                 if (prefs.shakeEnabled && (isScreenOn || detectWhenScreenOff)) {
                     shakeDetector?.register()
@@ -160,34 +146,62 @@ class ShakeService : Service() {
                 } else {
                     wakeWordDetector?.setEnabled(false)
                 }
+
+                updateForegroundNotification(activeStyle)
             }
         }
 
-        Log.d("ShakeService", "ShakeService active with Direction-Reversal & Voice engine")
+        Log.d("ShakeService", "ShakeService active with Moto Precision & Voice engine")
     }
 
-    private fun onGestureFlickOccurred() {
-        Log.d("ShakeService", "Double-flick gesture detected! Opening QuickAddActivity")
+    private fun launchQuickAddForVoice(spokenCommand: String) {
+        Log.d("ShakeService", "Voice Wake Word captured: '$spokenCommand' -> Launching QuickAddActivity")
 
         val intent = Intent(this, QuickAddActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP or
                     Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
-            putExtra("trigger_source", "double_flick")
+            putExtra("trigger_source", "voice_wake_word")
+            if (spokenCommand.isNotBlank()) {
+                putExtra("spoken_command", spokenCommand)
+            }
+        }
+
+        try {
+            startActivity(intent)
+        } catch (e: Exception) {
+            Log.e("ShakeService", "Direct voice activity start failed, launching high-priority full-screen notification", e)
+            showQuickAddNotification("Voice Wake-Up Activated 🎙️", spokenCommand)
+        }
+    }
+
+    private fun onGestureFlickOccurred() {
+        Log.d("ShakeService", "Gesture detected! Opening QuickAddActivity")
+
+        val intent = Intent(this, QuickAddActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+            putExtra("trigger_source", "gesture")
         }
 
         try {
             startActivity(intent)
         } catch (e: Exception) {
             Log.e("ShakeService", "Direct activity start failed, launching high-priority notification", e)
-            showQuickAddNotification()
+            showQuickAddNotification("Gesture Detected! ⚡", "")
         }
     }
 
-    private fun showQuickAddNotification() {
+    private fun showQuickAddNotification(title: String = "Gesture Detected! ⚡", spokenCommand: String = "") {
         val quickIntent = Intent(this, QuickAddActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("trigger_source", if (title.contains("Voice")) "voice_wake_word" else "gesture")
+            if (spokenCommand.isNotBlank()) {
+                putExtra("spoken_command", spokenCommand)
+            }
         }
         val pendingIntent = PendingIntent.getActivity(
             this,
@@ -198,9 +212,9 @@ class ShakeService : Service() {
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_input_add)
-            .setContentTitle("Double-Flick Detected! ⚡")
-            .setContentText("Tap to record your expense")
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentTitle(title)
+            .setContentText(if (spokenCommand.isNotBlank()) "Command: \"$spokenCommand\" • Tap to log" else "Tap to record your expense or intention")
+            .setPriority(NotificationCompat.PRIORITY_MAX)
             .setFullScreenIntent(pendingIntent, true)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
@@ -214,10 +228,10 @@ class ShakeService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Shake Detection Service",
+                "Shake & Gesture Detection Service",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Listens for wrist flick gestures to record expenses"
+                description = "Listens for Moto Chop, Twist & Flick gestures to record expenses"
                 setShowBadge(false)
             }
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -225,7 +239,12 @@ class ShakeService : Service() {
         }
     }
 
-    private fun buildForegroundNotification(): Notification {
+    private fun updateForegroundNotification(style: com.rattle.app.data.model.GestureStyle) {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        manager?.notify(NOTIFICATION_ID, buildForegroundNotification(style))
+    }
+
+    private fun buildForegroundNotification(style: com.rattle.app.data.model.GestureStyle = com.rattle.app.data.model.GestureStyle.MOTO_CHOP): Notification {
         val openAppIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }
@@ -246,10 +265,23 @@ class ShakeService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
+        val title = when (style) {
+            com.rattle.app.data.model.GestureStyle.MOTO_CHOP -> "Rattle Moto Chop Active ⚡"
+            com.rattle.app.data.model.GestureStyle.MOTO_TWIST -> "Rattle Moto Twist Active ⚡"
+            com.rattle.app.data.model.GestureStyle.SIMPLE_SHAKE -> "Rattle Quick Shake Active ⚡"
+            else -> "Rattle Gesture Detection Active ⚡"
+        }
+        val subtitle = when (style) {
+            com.rattle.app.data.model.GestureStyle.MOTO_CHOP -> "Double-chop phone anytime to log an expense"
+            com.rattle.app.data.model.GestureStyle.MOTO_TWIST -> "Double-twist wrist anytime to log an expense"
+            com.rattle.app.data.model.GestureStyle.SIMPLE_SHAKE -> "Quickly shake phone to log an expense"
+            else -> "Double-flick wrist anytime to log an expense"
+        }
+
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_edit)
-            .setContentTitle("Rattle Double-Flick Active")
-            .setContentText("Double-flick wrist anytime to log an expense")
+            .setContentTitle(title)
+            .setContentText(subtitle)
             .setContentIntent(pendingIntent)
             .addAction(
                 android.R.drawable.ic_input_add,
@@ -263,6 +295,7 @@ class ShakeService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         return START_STICKY
+
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {

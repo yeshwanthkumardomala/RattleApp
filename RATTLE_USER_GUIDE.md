@@ -27,10 +27,11 @@ Welcome to **Rattle** — your private, local-first personal memory, activity lo
 * **Markdown Export**: 1-tap `.md Export` button generates `journal_notes.md` ready for Obsidian or your notes app.
 
 ### 4. ⚙️ Settings
+* **Moto Edge 50 Gestures on OnePlus 13**: Double Chop (Chop Twice), Quick Wrist Twist, and Simple Shake triggers with rich O-Haptics.
 * **Voice Wake-Word ("Hey Rattle")**: Low-power acoustic energy VAD engine with 0% idle CPU draw.
 * **Daily 8:00 PM Sync Reminder**: Evening reminder with a 1-tap `[Accept & Sync]` action.
 * **Multi-Channel Triggers**: Quick Settings Tile, Home Screen Widget, App Launcher Shortcut, and Floating Bubble.
-* **Phone Brand Guides**: Battery setup tips for Samsung, Xiaomi, OnePlus/OPPO, Vivo, and Pixel/Motorola.
+* **Phone Brand Guides**: OxygenOS 16 / OnePlus 13 (Trinity Engine), Samsung, Xiaomi, Vivo, and Pixel/Motorola battery setup tips.
 
 ---
 

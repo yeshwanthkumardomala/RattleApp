@@ -27,6 +27,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +51,7 @@ import com.rattle.app.ui.screens.SplashScreen
 import com.rattle.app.ui.theme.BrassGold
 import com.rattle.app.ui.theme.NavyCard
 import com.rattle.app.ui.theme.NavyDeep
+import com.rattle.app.ui.theme.RattlePalettes
 import com.rattle.app.ui.theme.RattleTheme
 import com.rattle.app.util.BiometricHelper
 import kotlinx.coroutines.flow.first
@@ -115,7 +117,12 @@ class MainActivity : FragmentActivity() {
         }
 
         setContent {
-            RattleTheme {
+            val userPrefs by prefsRepo.userPreferencesFlow.collectAsState(initial = null)
+            val currentPalette = remember(userPrefs?.themePaletteId, userPrefs?.customAccentHex) {
+                RattlePalettes.fromId(userPrefs?.themePaletteId, userPrefs?.customAccentHex)
+            }
+
+            RattleTheme(palette = currentPalette) {
                 var isShowingSplash by rememberSaveable { mutableStateOf(true) }
                 val locked by remember { isAppLocked }
                 val updateToPrompt by remember { availableUpdate }

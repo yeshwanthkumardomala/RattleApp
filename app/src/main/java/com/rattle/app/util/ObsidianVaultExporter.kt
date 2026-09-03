@@ -3,8 +3,6 @@ package com.rattle.app.util
 import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
-import com.rattle.app.data.local.ActivityEntity
-import com.rattle.app.data.local.TodaySessionEntity
 import com.rattle.app.data.model.ExpenseWithWallet
 import java.io.OutputStreamWriter
 import java.text.SimpleDateFormat
@@ -15,85 +13,45 @@ object ObsidianVaultExporter {
 
     fun generateDailyMarkdown(
         dateKey: String,
-        activities: List<ActivityEntity>,
-        sessions: List<TodaySessionEntity>,
         expenses: List<ExpenseWithWallet>,
         currencySymbol: String
     ): String {
         val sb = StringBuilder()
         val totalSpent = expenses.sumOf { it.expense.amount }
-        val totalFocusSeconds = sessions.sumOf { it.elapsedSeconds }
-        val totalFocusMins = totalFocusSeconds / 60
+        val count = expenses.size
 
         // 1. YAML Frontmatter
         sb.appendLine("---")
         sb.appendLine("date: $dateKey")
-        sb.appendLine("dayzero_focus_minutes: $totalFocusMins")
         sb.appendLine("total_expenses: ${String.format(Locale.ROOT, "%.2f", totalSpent)}")
+        sb.appendLine("transaction_count: $count")
         sb.appendLine("currency: \"$currencySymbol\"")
         sb.appendLine("tags:")
         sb.appendLine("  - rattle")
-        sb.appendLine("  - daily-log")
+        sb.appendLine("  - expense-ledger")
         sb.appendLine("---")
         sb.appendLine()
 
-        // 2. Title
-        sb.appendLine("# 📅 Rattle Daily Log — $dateKey")
+        // 2. Title & Metrics
+        sb.appendLine("# 💰 Rattle Daily Expense Ledger — $dateKey")
+        sb.appendLine()
+        sb.appendLine("**Total Spend:** $currencySymbol${String.format(Locale.ROOT, "%.2f", totalSpent)} • **Transactions:** $count")
         sb.appendLine()
 
-        // 3. Focus Sessions
-        if (sessions.isNotEmpty()) {
-            sb.appendLine("## ⏱️ Focus Sessions")
-            val timeFmt = SimpleDateFormat("hh:mm a", Locale.ROOT)
-            sessions.forEach { s ->
-                val startStr = timeFmt.format(Date(s.startTime))
-                val mins = s.elapsedSeconds / 60
-                val projWikilink = "[[${s.projectName}]]"
-                sb.appendLine("- **$startStr** | $projWikilink — ${mins}m focus session")
-            }
-            sb.appendLine()
-        }
-
-        // 4. Accomplishments & Milestones
-        val accomplishments = activities.filter { it.type == "ACCOMPLISHMENT" || it.type == "MILESTONE" }
-        if (accomplishments.isNotEmpty()) {
-            sb.appendLine("## 🏆 Accomplishments & Milestones")
-            accomplishments.forEach { a ->
-                val projTag = if (!a.projectName.isNullOrBlank()) "[[${a.projectName}]] | " else ""
-                val prefix = if (a.type == "MILESTONE") "★ " else "✓ "
-                sb.appendLine("- $prefix$projTag${a.content}")
-            }
-            sb.appendLine()
-        }
-
-        // 5. Tasks & Action Items
-        val tasks = activities.filter { it.type == "TASK" }
-        if (tasks.isNotEmpty()) {
-            sb.appendLine("## 📋 Tasks & Action Items")
-            tasks.forEach { t ->
-                val check = if (t.isCompleted) "[x]" else "[ ]"
-                val projTag = if (!t.projectName.isNullOrBlank()) "[[${t.projectName}]] | " else ""
-                sb.appendLine("- $check $projTag${t.content}")
-            }
-            sb.appendLine()
-        }
-
-        // 6. Micro-Journal & Ideas
-        val journalAndIdeas = activities.filter { it.type == "JOURNAL" || it.type == "NOTE" || it.type == "IDEA" }
-        if (journalAndIdeas.isNotEmpty()) {
-            sb.appendLine("## 💭 Thoughts & Ideas")
-            val timeFmt = SimpleDateFormat("hh:mm a", Locale.ROOT)
-            journalAndIdeas.forEach { j ->
-                val timeStr = timeFmt.format(Date(j.timestamp))
-                val icon = if (j.type == "IDEA") "💡 " else "• "
-                sb.appendLine("> **$timeStr** — $icon${j.content}")
-                sb.appendLine()
-            }
-        }
-
-        // 7. Expense Ledger Table
+        // 3. Category Breakdown
         if (expenses.isNotEmpty()) {
-            sb.appendLine("## 💰 Expense Ledger")
+            val byCategory = expenses.groupBy { it.expense.category }
+            sb.appendLine("## 📊 Category Breakdown")
+            byCategory.forEach { (cat, items) ->
+                val sum = items.sumOf { it.expense.amount }
+                sb.appendLine("- **$cat**: $currencySymbol${String.format(Locale.ROOT, "%.2f", sum)} (${items.size} items)")
+            }
+            sb.appendLine()
+        }
+
+        // 4. Expense Ledger Table
+        if (expenses.isNotEmpty()) {
+            sb.appendLine("## 📋 Transactions")
             sb.appendLine("| Time | Category | Account / Wallet | Amount | Note |")
             sb.appendLine("| :--- | :--- | :--- | :--- | :--- |")
             val timeFmt = SimpleDateFormat("HH:mm", Locale.ROOT)
@@ -105,7 +63,8 @@ object ObsidianVaultExporter {
                 sb.appendLine("| $timeStr | ${exp.category} | $wallet | $amtStr | ${exp.note ?: "-"} |")
             }
             sb.appendLine()
-            sb.appendLine("**Daily Total:** $currencySymbol${String.format(Locale.ROOT, "%.2f", totalSpent)}")
+        } else {
+            sb.appendLine("_No expenses recorded for this day._")
             sb.appendLine()
         }
 
@@ -116,8 +75,6 @@ object ObsidianVaultExporter {
         context: Context,
         vaultTreeUri: Uri,
         dateKey: String,
-        activities: List<ActivityEntity>,
-        sessions: List<TodaySessionEntity>,
         expenses: List<ExpenseWithWallet>,
         currencySymbol: String
     ): Result<String> {
@@ -142,8 +99,6 @@ object ObsidianVaultExporter {
 
             val markdownContent = generateDailyMarkdown(
                 dateKey = dateKey,
-                activities = activities,
-                sessions = sessions,
                 expenses = expenses,
                 currencySymbol = currencySymbol
             )

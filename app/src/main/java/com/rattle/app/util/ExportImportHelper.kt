@@ -179,4 +179,62 @@ object ExportImportHelper {
         chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(chooser)
     }
+
+    fun emailLedgerReport(
+        context: Context,
+        expenses: List<ExpenseWithWallet>,
+        wallets: List<WalletEntity>,
+        currencySymbol: String
+    ) {
+        val dateStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+        val csvContent = generateCsv(expenses, currencySymbol)
+        val csvFilename = "Rattle_Ledger_$dateStr.csv"
+
+        val cacheDir = File(context.cacheDir, "exports").apply { mkdirs() }
+        val file = File(cacheDir, csvFilename)
+        file.writeText(csvContent)
+
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file
+        )
+
+        // Compute summary statistics for email body
+        val totalSpent = expenses.sumOf { it.expense.amount }
+        val categoryBreakdown = expenses.groupBy { it.expense.category }
+            .mapValues { it.value.sumOf { exp -> exp.expense.amount } }
+            .entries.sortedByDescending { it.value }
+
+        val bodyBuilder = StringBuilder()
+        bodyBuilder.append("📊 RATTLE EXPENSE LEDGER REPORT ($dateStr)\n")
+        bodyBuilder.append("=========================================\n\n")
+        bodyBuilder.append("• Total Recorded Transactions: ${expenses.size}\n")
+        bodyBuilder.append("• Total Amount Spent: $currencySymbol${String.format(Locale.ROOT, "%.2f", totalSpent)}\n\n")
+        bodyBuilder.append("📂 SPENDING BY CATEGORY:\n")
+        for ((cat, amt) in categoryBreakdown) {
+            val pct = if (totalSpent > 0) (amt / totalSpent * 100).toInt() else 0
+            bodyBuilder.append("  - $cat: $currencySymbol${String.format(Locale.ROOT, "%.2f", amt)} ($pct%)\n")
+        }
+        bodyBuilder.append("\n💳 ACTIVE WALLETS (${wallets.size}):\n")
+        for (w in wallets) {
+            val wTotal = expenses.filter { it.expense.walletId == w.id }.sumOf { it.expense.amount }
+            bodyBuilder.append("  - ${w.name}: $currencySymbol${String.format(Locale.ROOT, "%.2f", wTotal)}\n")
+        }
+        bodyBuilder.append("\n=========================================\n")
+        bodyBuilder.append("📎 Attached: $csvFilename (Importable in Google Sheets & Excel)\n")
+        bodyBuilder.append("Generated securely and locally by Rattle on Android.\n")
+
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/csv"
+            putExtra(Intent.EXTRA_SUBJECT, "📊 Rattle Expense Ledger Report ($dateStr)")
+            putExtra(Intent.EXTRA_TEXT, bodyBuilder.toString())
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+
+        val chooser = Intent.createChooser(intent, "Email Ledger Report")
+        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(chooser)
+    }
 }

@@ -189,4 +189,10 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
             repository.dismissAllPendingTransactions()
         }
     }
+
+    fun emailLedger(context: android.content.Context) {
+        viewModelScope.launch {
+            repository.emailLedger(context)
+        }
+    }
 }
