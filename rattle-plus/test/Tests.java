@@ -111,8 +111,71 @@ public class Tests {
         long[] r = Report.monthRange(2026, 1);
         check("Feb 2026 has 28 days", Report.daysIn(2026, 1) == 28 && r[1] - r[0] == 28L * 24 * 3600 * 1000);
 
+        // ---- reports (v2.7Ct) ----
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Kolkata"));
+        long d0 = Report.monthRange(2026, 11)[0];
+        java.util.List<Db.Expense> L = new java.util.ArrayList<>();
+        L.add(mk(100, "FOOD", "Cash", "Swiggy", d0));
+        L.add(mk(300, "TRANSPORT", "HDFC", "Uber", d0 + 86400_000L * 9));
+        L.add(mk(50, "FOOD", "Cash", "Swiggy", d0 + 86400_000L * 9 + 5));
+        L.add(mk(20, "weird", null, "", d0 + 86400_000L * 30 + 3600_000L * 23));
+        check("total", Report.total(L) == 470);
+        java.util.Map<String, Double> bc = Report.byCategory(L);
+        check("byCategory sorted desc", "TRANSPORT".equals(bc.keySet().iterator().next()) && bc.get("FOOD") == 150);
+        check("unknown category -> OTHER", bc.get("OTHER") == 20);
+        check("byWallet null wallet bucket", Report.byWallet(L).get("—") == 20);
+        check("byMerchant groups", Report.byMerchant(L).get("Swiggy") == 150);
+        double[] bd = Report.byDay(L, 2026, 11);
+        check("byDay length 31 and buckets", bd.length == 31 && bd[0] == 100 && bd[9] == 350 && bd[30] == 20);
+        check("byMonth", Report.byMonth(L, 2026)[11] == 470);
+        check("biggest", Report.biggest(L, 2).get(0).amount == 300 && Report.biggest(L, 10).size() == 4);
+        check("year range 365 days", Report.yearRange(2026)[1] - Report.yearRange(2026)[0] == 365L * 86400_000L);
+        check("leap Feb", Report.daysIn(2028, 1) == 29);
+        long[] dr = Report.dayRange(d0 + 3600_000L * 15);
+        check("dayRange midnight..midnight", dr[0] == d0 && dr[1] - dr[0] == 86400_000L);
+
+        // ---- splits text ----
+        check("split toText", "Ravi:300, Sita:200.50".equals(Splits.toText(Splits.fromText("Ravi:300, Sita:200.5"))));
+        check("split toText null", "".equals(Splits.toText(null)));
+        check("split strips separators", Splits.parse(Splits.fromText("A;=b:10")).containsKey("Ab"));
+        check("settled flag", Splits.k("Ravi!") && !Splits.k("Ravi"));
+
+        // ---- category guess ----
+        check("guess swiggy", "FOOD".equals(Cat.guess("Swiggy order")));
+        check("guess fastag", "TRANSPORT".equals(Cat.guess("FASTag toll")));
+        check("guess jio", "BILLS".equals(Cat.guess("Jio recharge")));
+        check("guess apollo", "HEALTH".equals(Cat.guess("Apollo pharmacy")));
+        check("guess null", "OTHER".equals(Cat.guess(null)));
+
+        // ---- languages: every string exists in Hindi and Telugu ----
+        for (String lg : new String[]{"hi", "te"}) {
+            Str.lang = lg;
+            boolean allTranslated = true;
+            for (String k : Cat.KEYS) { String v = Cat.label(k); if (v.startsWith("cat_") || v.matches("[A-Za-z ]+")) allTranslated = false; }
+            check("category labels translated (" + lg + ")", allTranslated);
+        }
+        Str.lang = "en";
+        check("missing key falls back to key", "no_such_key".equals(Str.t("no_such_key")));
+
+        // ---- quick parse edge cases ----
+        Db.Expense q = QuickParse.simple("lunch 120");
+        check("amount after words", q != null && q.amount == 120);
+        q = QuickParse.simple("INR 45.75 tea");
+        check("INR prefix + decimals", q != null && Math.abs(q.amount - 45.75) < 1e-9);
+        check("zero amount rejected", QuickParse.simple("0 lunch") == null);
+
+        // ---- atm variants ----
+        Db.Expense a2 = new Db.Expense(); a2.note = "NWD-1234 cash";
+        check("NWD is ATM", Atm.isAtm(a2));
+        Db.Expense a3 = new Db.Expense(); a3.merchant = "Batmobile Atmosphere cafe";
+        check("atmosphere is not ATM", !Atm.isAtm(a3));
+
         System.out.println("PASS " + pass + " / FAIL " + fail);
         if (fail > 0) System.exit(1);
+    }
+
+    static Db.Expense mk(double amt, String cat, String wallet, String merchant, long ts) {
+        Db.Expense e = new Db.Expense(); e.amount = amt; e.category = cat; e.walletName = wallet; e.merchant = merchant; e.ts = ts; return e;
     }
 
     static String callCol(int i) throws Exception {

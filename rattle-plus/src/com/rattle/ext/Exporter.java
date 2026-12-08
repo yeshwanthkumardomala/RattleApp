@@ -31,15 +31,22 @@ public final class Exporter {
     public static File csv(Context c, List<Db.Expense> l) {
         try {
             File f = out(c, "Rattle_" + System.currentTimeMillis() + ".csv");
-            Writer w = new OutputStreamWriter(new FileOutputStream(f), "UTF-8");
-            w.write('﻿');
-            w.write("Date,Amount,Currency,Category,Wallet,Merchant,Note,Trip,Split,ID\n");
-            for (Db.Expense e : l)
-                w.write(csvCell(DF.format(e.ts)) + "," + e.amount + "," + csvCell(e.currency) + "," + csvCell(e.category) + "," + csvCell(e.walletName) + ","
-                        + csvCell(e.merchant) + "," + csvCell(e.note) + "," + csvCell(e.trip) + "," + csvCell(Splits.toText(e.split)) + "," + csvCell(e.uuid) + "\n");
-            w.close();
+            FileOutputStream o = new FileOutputStream(f);
+            writeCsv(o, l);
+            o.close();
             return f;
         } catch (Exception e) { throw new RuntimeException(e); }
+    }
+
+    /** CSV body (UTF-8 with BOM so Excel shows ₹ and Indian scripts). Pure: no Android calls. */
+    public static void writeCsv(java.io.OutputStream os, List<Db.Expense> l) throws java.io.IOException {
+        Writer w = new OutputStreamWriter(os, "UTF-8");
+        w.write('\uFEFF');
+        w.write("Date,Amount,Currency,Category,Wallet,Merchant,Note,Trip,Split,ID\n");
+        for (Db.Expense e : l)
+            w.write(csvCell(DF.format(e.ts)) + "," + e.amount + "," + csvCell(e.currency) + "," + csvCell(e.category) + "," + csvCell(e.walletName) + ","
+                    + csvCell(e.merchant) + "," + csvCell(e.note) + "," + csvCell(e.trip) + "," + csvCell(Splits.toText(e.split)) + "," + csvCell(e.uuid) + "\n");
+        w.flush();
     }
 
     static File out(Context c, String name) { File d = new File(c.getCacheDir(), "plus"); d.mkdirs(); return new File(d, name); }
@@ -77,33 +84,43 @@ public final class Exporter {
 
     public static File xlsx(Context c, List<Db.Expense> l, List<Db.Income> inc) {
         try {
-            java.util.ArrayList<Object[]> tx = new java.util.ArrayList<>();
-            tx.add(new Object[]{"Date", "Amount (₹)", "Category", "Wallet", "Merchant / Note", "Trip", "Split", "ID"});
-            for (Db.Expense e : l) tx.add(new Object[]{DF.format(e.ts), e.amount, Cat.label(e.category), e.walletName, e.label(), e.trip, Splits.toText(e.split), e.uuid});
-            java.util.ArrayList<Object[]> sum = new java.util.ArrayList<>();
-            sum.add(new Object[]{"Category", "Total (₹)", "Share %"});
-            double tot = Report.total(l);
-            for (Map.Entry<String, Double> e : Report.byCategory(l).entrySet()) sum.add(new Object[]{Cat.label(e.getKey()), round(e.getValue()), round(tot > 0 ? e.getValue() / tot * 100 : 0)});
-            sum.add(new Object[]{"TOTAL", round(tot), 100});
-            double earned = 0; for (Db.Income i : inc) earned += i.amount;
-            if (earned > 0) { sum.add(new Object[]{"Income", round(earned), ""}); sum.add(new Object[]{"Net savings", round(earned - tot), ""}); }
-            java.util.ArrayList<Object[]> inr = new java.util.ArrayList<>();
-            inr.add(new Object[]{"Date", "Amount (₹)", "Source"});
-            for (Db.Income i : inc) inr.add(new Object[]{DF.format(i.ts), i.amount, i.note});
-
             File f = out(c, "Rattle_" + System.currentTimeMillis() + ".xlsx");
-            ZipOutputStream z = new ZipOutputStream(new FileOutputStream(f));
+            FileOutputStream o = new FileOutputStream(f);
+            writeXlsx(o, l, inc);
+            o.close();
+            return f;
+        } catch (Exception e) { throw new RuntimeException(e); }
+    }
+
+    /** Builds the three sheets (Summary, Transactions, Income) for a month. Pure: no Android calls. */
+    public static void writeXlsx(java.io.OutputStream os, List<Db.Expense> l, List<Db.Income> inc) throws java.io.IOException {
+        java.util.ArrayList<Object[]> tx = new java.util.ArrayList<>();
+        tx.add(new Object[]{"Date", "Amount (₹)", "Category", "Wallet", "Merchant / Note", "Trip", "Split", "ID"});
+        for (Db.Expense e : l) tx.add(new Object[]{DF.format(e.ts), e.amount, Cat.label(e.category), e.walletName, e.label(), e.trip, Splits.toText(e.split), e.uuid});
+        java.util.ArrayList<Object[]> sum = new java.util.ArrayList<>();
+        sum.add(new Object[]{"Category", "Total (₹)", "Share %"});
+        double tot = Report.total(l);
+        for (Map.Entry<String, Double> e : Report.byCategory(l).entrySet()) sum.add(new Object[]{Cat.label(e.getKey()), round(e.getValue()), round(tot > 0 ? e.getValue() / tot * 100 : 0)});
+        sum.add(new Object[]{"TOTAL", round(tot), 100});
+        double earned = 0; for (Db.Income i : inc) earned += i.amount;
+        if (earned > 0) { sum.add(new Object[]{"Income", round(earned), ""}); sum.add(new Object[]{"Net savings", round(earned - tot), ""}); }
+        java.util.ArrayList<Object[]> inr = new java.util.ArrayList<>();
+        inr.add(new Object[]{"Date", "Amount (₹)", "Source"});
+        for (Db.Income i : inc) inr.add(new Object[]{DF.format(i.ts), i.amount, i.note});
+        writeXlsx(os, sum, tx, inr);
+    }
+
+    static void writeXlsx(java.io.OutputStream os, List<Object[]> sum, List<Object[]> tx, List<Object[]> inr) throws java.io.IOException {
+            ZipOutputStream z = new ZipOutputStream(os);
             put(z, "[Content_Types].xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/><Override PartName=\"/xl/worksheets/sheet2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/><Override PartName=\"/xl/worksheets/sheet3.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>");
             put(z, "_rels/.rels", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>");
             put(z, "xl/workbook.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"Summary\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"Transactions\" sheetId=\"2\" r:id=\"rId2\"/><sheet name=\"Income\" sheetId=\"3\" r:id=\"rId3\"/></sheets></workbook>");
             put(z, "xl/_rels/workbook.xml.rels", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet2.xml\"/><Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet3.xml\"/><Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/></Relationships>");
-            put(z, "xl/styles.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"#,##0.00\"/></numFmts><fonts count=\"2\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font><font><b/><sz val=\"11\"/><color rgb=\"FFC5A059\"/><name val=\"Calibri\"/></font></fonts><fills count=\"3\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF0B1320\"/></patternFill></fill></fills><borders count=\"1\"><border/></borders><cellStyleXfs count=\"1\"><xf/></cellStyleXfs><cellXfs count=\"3\"><xf/><xf fontId=\"1\" fillId=\"2\" applyFont=\"1\" applyFill=\"1\"/><xf numFmtId=\"164\" applyNumberFormat=\"1\"/></cellXfs></styleSheet>");
+            put(z, "xl/styles.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"#,##0.00\"/></numFmts><fonts count=\"2\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font><font><b/><sz val=\"11\"/><color rgb=\"FFC5A059\"/><name val=\"Calibri\"/></font></fonts><fills count=\"3\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF0B1320\"/></patternFill></fill></fills><borders count=\"1\"><border/></borders><cellStyleXfs count=\"1\"><xf/></cellStyleXfs><cellXfs count=\"3\"><xf/><xf fontId=\"1\" fillId=\"2\" applyFont=\"1\" applyFill=\"1\"/><xf numFmtId=\"164\" applyNumberFormat=\"1\"/></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>");
             put(z, "xl/worksheets/sheet1.xml", sheet(sum, new int[]{24, 16, 12}));
             put(z, "xl/worksheets/sheet2.xml", sheet(tx, new int[]{18, 14, 14, 14, 34, 14, 22, 38}));
             put(z, "xl/worksheets/sheet3.xml", sheet(inr, new int[]{18, 14, 30}));
-            z.close();
-            return f;
-        } catch (Exception e) { throw new RuntimeException(e); }
+            z.finish();
     }
 
     static double round(double v) { return Math.round(v * 100) / 100.0; }
