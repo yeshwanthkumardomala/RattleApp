@@ -57,3 +57,14 @@ google-services.json
 .DS_Store
 Thumbs.db
 tests/.cache/
+
+# cloud build outputs
+.ci/
+dist/
+rattle-plus/ext/
+rattle-plus/patch_v261/
+rattle-plus/build_*/
+rattle-plus/signed_*/
+rattle-plus/Rattle_*_unsigned.apk
+rattle-plus/Rattle_*_merged.apk
+!/rattle-plus/base/*.apk

@@ -5,14 +5,18 @@ Output: Rattle/output/Rattle_v2.7.0_<flavor>.apk (debug-signed, zipaligned)
 """
 import os, re, shutil, subprocess, sys, zipfile
 
-R = r"C:\Users\sarik\Downloads\Rattle"
-W = os.path.join(R, "work")
-SRC = os.path.join(W, "patch_v261")
-JAVA = os.path.join(R, r"tools\jdk\jdk-21.0.13.1+2\bin\java.exe")
-APKTOOL = os.path.join(R, r"tools\apktool.jar")
-SIGNER = os.path.join(R, r"tools\signer.jar")
-DEX = os.path.join(W, r"ext\out\dex\classes.dex")
-EXTRA = os.path.join(W, "ext", "res_add")
+# Defaults = the Windows PC layout. Every path can be overridden by an environment variable
+# (used by the GitHub Actions cloud build, see .github/workflows/build-apk.yml).
+E = os.environ.get
+R = E("RATTLE_HOME", r"C:\Users\sarik\Downloads\Rattle")
+W = E("RATTLE_WORK", os.path.join(R, "work"))
+SRC = E("RATTLE_BASE", os.path.join(W, "patch_v261"))
+JAVA = E("RATTLE_JAVA", os.path.join(R, "tools", "jdk", "jdk-21.0.13.1+2", "bin", "java.exe"))
+APKTOOL = E("RATTLE_APKTOOL", os.path.join(R, "tools", "apktool.jar"))
+SIGNER = E("RATTLE_SIGNER", os.path.join(R, "tools", "signer.jar"))
+DEX = E("RATTLE_DEX", os.path.join(W, "ext", "out", "dex", "classes.dex"))
+EXTRA = E("RATTLE_RES_ADD", os.path.join(W, "ext", "res_add"))
+OUTDIR = E("RATTLE_OUT", os.path.join(R, "output"))
 VERSION_CODE, VERSION_NAME = 10, "2.7.0"
 
 flavor = sys.argv[1]
@@ -257,7 +261,7 @@ with zipfile.ZipFile(final_unsigned, "w") as zout:
         zout.writestr(zi, open(d, "rb").read())
         n += 1
 zin.close()
-outdir = os.path.join(R, "output")
+outdir = OUTDIR
 os.makedirs(outdir, exist_ok=True)
 r = subprocess.run([JAVA, "-jar", SIGNER, "-a", final_unsigned, "-o", os.path.join(W, "signed_" + flavor), "--allowResign"], capture_output=True, text=True)
 print(r.stdout[-800:])

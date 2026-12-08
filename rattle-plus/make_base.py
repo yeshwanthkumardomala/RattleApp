@@ -8,10 +8,10 @@ import glob, os, re, shutil, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 R = os.environ.get("RATTLE_HOME", os.path.dirname(HERE))
 apk = sys.argv[1]
-out = os.path.join(HERE, "patch_v261")
-java = next((p for p in glob.glob(os.path.join(R, "tools", "jdk", "*", "bin", "java*")) if p.endswith(("java", "java.exe"))), "java")
+out = os.environ.get("RATTLE_BASE", os.path.join(HERE, "patch_v261"))
+java = os.environ.get("RATTLE_JAVA") or next((p for p in glob.glob(os.path.join(R, "tools", "jdk", "*", "bin", "java*")) if p.endswith(("java", "java.exe"))), "java")
 shutil.rmtree(out, ignore_errors=True)
-subprocess.check_call([java, "-jar", os.path.join(R, "tools", "apktool.jar"), "d", "-f", apk, "-o", out])
+subprocess.check_call([java, "-jar", os.environ.get("RATTLE_APKTOOL", os.path.join(R, "tools", "apktool.jar")), "d", "-f", apk, "-o", out])
 
 
 def rw(p, f):
