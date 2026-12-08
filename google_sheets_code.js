@@ -15,12 +15,36 @@
  *    - Who has access: "Anyone" (Essential for offline phone sync!)
  * 7. Click 'Deploy', authorize permissions if prompted.
  * 8. Copy the 'Web app URL' (ends with /exec).
- * 9. In Rattle App on your phone: Open Settings -> Google Sheets Sync -> Paste URL.
+ * 9. SECURITY (v2.6.1): set RATTLE_SECRET below to a long random string, then paste
+ *    the URL into Rattle as:  https://script.google.com/.../exec?key=YOUR_SECRET
+ *    Without it, anyone who learns the URL can write rows into your sheet.
+ * 10. In Rattle App on your phone: Open Settings -> Google Sheets Sync -> Paste URL.
  * 
  * ==============================================================================
  */
 
+// Set to a long random string (e.g. 32+ chars). Leave "" only for local testing.
+var RATTLE_SECRET = "";
+
+function isAuthorized_(e) {
+  if (!RATTLE_SECRET) return true;
+  var key = (e && e.parameter && e.parameter.key) || "";
+  return key === RATTLE_SECRET;
+}
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// Prevent spreadsheet formula injection (=, +, -, @ prefixes run as formulas).
+function safe_(v) {
+  if (v === null || v === undefined) return "";
+  var str = String(v);
+  return /^[=+\-@\t\r]/.test(str) ? "'" + str : str;
+}
+
 function doGet(e) {
+  if (!isAuthorized_(e)) return json_({ status: "error", message: "Unauthorized" });
   return ContentService.createTextOutput(JSON.stringify({
     status: "success",
     message: "Rattle Dual-Tab Webhook (Expenses + Journal) is live and ready!",
@@ -31,9 +55,17 @@ function doGet(e) {
 function doPost(e) {
   var lock = LockService.getScriptLock();
   // Wait up to 30 seconds for other write operations to finish
-  lock.tryLock(30000);
+  if (!isAuthorized_(e)) {
+    return json_({ status: "error", message: "Unauthorized" });
+  }
+  if (!lock.tryLock(30000)) {
+    return json_({ status: "error", message: "Busy, retry later" });
+  }
 
   try {
+    if (!e || !e.postData || !e.postData.contents) {
+      return json_({ status: "error", message: "Empty request body" });
+    }
     var rawData = e.postData.contents;
     var data = JSON.parse(rawData);
     var entriesAdded = 0;
@@ -44,13 +76,15 @@ function doPost(e) {
         appendExpenseRow(expenseSheet, data.expenses[i]);
         entriesAdded++;
       }
-    } else if (data.journal && Array.isArray(data.journal)) {
+    }
+    if (data.journal && Array.isArray(data.journal)) {
       var journalSheet = getOrCreateJournalSheet();
       for (var j = 0; j < data.journal.length; j++) {
         appendJournalRow(journalSheet, data.journal[j]);
         entriesAdded++;
       }
-    } else if (data.amount !== undefined) {
+    }
+    if (entriesAdded === 0 && data.amount !== undefined) {
       var singleExpenseSheet = getOrCreateExpensesSheet();
       appendExpenseRow(singleExpenseSheet, data);
       entriesAdded = 1;
@@ -81,14 +115,15 @@ function doPost(e) {
 function appendExpenseRow(sheet, item) {
   var dateStr = item.date || item.createdAt || new Date().toISOString();
   var parsedDate = new Date(dateStr);
+  if (isNaN(parsedDate.getTime())) parsedDate = new Date();
   var formattedDate = Utilities.formatDate(parsedDate, Session.getScriptTimeZone(), "yyyy-MM-dd");
   var formattedTime = Utilities.formatDate(parsedDate, Session.getScriptTimeZone(), "HH:mm:ss");
 
   var amount = parseFloat(item.amount) || 0.0;
-  var category = item.category || "General";
-  var wallet = item.walletName || item.wallet || "Cash";
-  var note = item.note || "";
-  var id = item.id ? item.id.toString() : "";
+  var category = safe_(item.category || "General");
+  var wallet = safe_(item.walletName || item.wallet || "Cash");
+  var note = safe_(item.note || "");
+  var id = item.id ? safe_(item.id) : "";
 
   sheet.appendRow([formattedDate, formattedTime, amount, category, wallet, note, id]);
 }
@@ -96,12 +131,13 @@ function appendExpenseRow(sheet, item) {
 function appendJournalRow(sheet, item) {
   var dateStr = item.date || item.timestamp || new Date().toISOString();
   var parsedDate = new Date(dateStr);
+  if (isNaN(parsedDate.getTime())) parsedDate = new Date();
   var formattedDate = Utilities.formatDate(parsedDate, Session.getScriptTimeZone(), "yyyy-MM-dd");
   var formattedTime = Utilities.formatDate(parsedDate, Session.getScriptTimeZone(), "HH:mm:ss");
 
-  var type = item.type || "JOURNAL";
-  var project = item.projectName || item.project || "-";
-  var content = item.content || "";
+  var type = safe_(item.type || "JOURNAL");
+  var project = (item.projectName || item.project) ? safe_(item.projectName || item.project) : "-";
+  var content = safe_(item.content || "");
   var status = item.isCompleted ? "COMPLETED" : "OPEN";
 
   sheet.appendRow([formattedDate, formattedTime, type, project, content, status]);

@@ -1,0 +1,256 @@
+"""
+Build Rattle v2.7.0 from the decoded v2.6.0(+2.6.1 fixes) apktool project.
+usage: python -I integrate.py <full|play> [--keep-x86]
+Output: Rattle/output/Rattle_v2.7.0_<flavor>.apk (debug-signed, zipaligned)
+"""
+import os, re, shutil, subprocess, sys, zipfile
+
+R = os.environ.get("RATTLE_HOME", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+W = os.path.join(R, "work")
+SRC = os.path.join(W, "patch_v261")
+JAVA = os.path.join(R, r"tools\jdk\jdk-21.0.13.1+2\bin\java.exe")
+APKTOOL = os.path.join(R, r"tools\apktool.jar")
+SIGNER = os.path.join(R, r"tools\signer.jar")
+DEX = os.path.join(W, r"ext\out\dex\classes.dex")
+EXTRA = os.path.join(W, "ext", "res_add")
+VERSION_CODE, VERSION_NAME = 10, "2.7.0"
+
+flavor = sys.argv[1]
+keep_x86 = "--keep-x86" in sys.argv
+B = os.path.join(W, "build_" + flavor)
+
+
+def rd(p):
+    return open(p, encoding="utf-8").read()
+
+
+def wr(p, s):
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    open(p, "w", encoding="utf-8", newline="\n").write(s)
+
+
+def sub_once(p, old, new):
+    s = rd(p)
+    assert s.count(old) >= 1, (p, old[:80])
+    wr(p, s.replace(old, new, 1))
+
+
+def method_insert_after(p, method_sig, anchor, code):
+    s = rd(p)
+    i = s.index(method_sig)
+    j = s.index(anchor, i) + len(anchor)
+    wr(p, s[:j] + "\n" + code + "\n" + s[j:])
+
+
+def replace_method_body(p, method_sig, body):
+    s = rd(p)
+    i = s.index(method_sig)
+    j = s.index(".end method", i)
+    wr(p, s[:i] + method_sig + "\n" + body + "\n" + s[j:])
+
+
+shutil.rmtree(B, ignore_errors=True)
+shutil.copytree(SRC, B)
+sm = lambda *a: os.path.join(B, "smali", *a)
+
+# ---------------- smali hooks ----------------
+# 1) Application.onCreate -> Ext.init
+s = rd(sm("com", "rattle", "app", "RattleApplication.smali"))
+i = s.index(".method public final onCreate()V"); j = s.index("return-void", i)
+s = s[:j] + "invoke-static {p0}, Lcom/rattle/ext/Ext;->init(Landroid/app/Application;)V\n\n    " + s[j:]
+wr(sm("com", "rattle", "app", "RattleApplication.smali"), s)
+
+# 2) old ShakeService start/stop -> new GestureService (keeps old settings toggle working)
+p = sm("com", "rattle", "app", "service", "ShakeService$Companion.smali")
+replace_method_body(p, ".method public final start(Landroid/content/Context;)V",
+                    "    .locals 1\n    const/4 v0, 0x1\n    invoke-static {p1, v0}, Lcom/rattle/ext/Gate;->shake(Landroid/content/Context;Z)V\n    return-void")
+replace_method_body(p, ".method public final stop(Landroid/content/Context;)V",
+                    "    .locals 1\n    const/4 v0, 0x0\n    invoke-static {p1, v0}, Lcom/rattle/ext/Gate;->shake(Landroid/content/Context;Z)V\n    return-void")
+
+# 3) notification listener: payment apps only (original parsed every app's notifications)
+p = sm("com", "rattle", "app", "service", "PaymentNotificationListenerService.smali")
+s = rd(p)
+i = s.index(".method public onNotificationPosted(Landroid/service/notification/StatusBarNotification;)V")
+j = s.index(":cond_1", i) + len(":cond_1")
+s = s[:j] + """
+    invoke-static {v0}, Lcom/rattle/ext/Gate;->allowPackage(Ljava/lang/String;)Z
+    move-result v1
+    if-nez v1, :rattle_pkg_ok
+    return-void
+    :rattle_pkg_ok
+""" + s[j:]
+wr(p, s)
+
+# 4) privacy: the app's logger printed SMS/HTTP details to logcat -> silence it
+p = sm("Y2", "a.smali")
+for sig in [".method public static a(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V",
+            ".method public static c(Ljava/lang/String;Ljava/lang/String;)V"]:
+    s = rd(p); i = s.index(sig); j = s.index("\n", s.index(".locals", i))
+    wr(p, s[:j] + "\n    return-void" + s[j:])
+
+# 5) updater: verify SHA-256 before install; point to the v2.7 branch (play: no updates)
+p = os.path.join(B, "smali", "q3.1", "h.smali")
+method_insert_after(p, ".method public static c(Landroid/content/Context;Ljava/io/File;)Ljava/lang/Object;", ".locals 4",
+                    "    invoke-static {p0, p1}, Lcom/rattle/ext/UpdateCheck;->verify(Landroid/content/Context;Ljava/io/File;)V")
+p = os.path.join(B, "smali", "q3.1", "c.smali")
+url = "https://raw.githubusercontent.com/yeshwanthkumardomala/RattleApp/v2.7/version.json" if flavor == "full" else "https://updates.invalid/none.json"
+sub_once(p, "https://raw.githubusercontent.com/yeshwanthkumardomala/RattleApp/main/version.json", url)
+
+# ---------------- apktool.yml ----------------
+p = os.path.join(B, "apktool.yml")
+s = rd(p)
+s = re.sub(r"versionCode: \d+", "versionCode: %d" % VERSION_CODE, s)
+s = re.sub(r"versionName: [\d.]+", "versionName: " + VERSION_NAME, s)
+s = re.sub(r"targetSdkVersion: \d+", "targetSdkVersion: 36", s)
+wr(p, s)
+
+# ---------------- manifest ----------------
+p = os.path.join(B, "AndroidManifest.xml")
+m = rd(p)
+m = m.replace('android:compileSdkVersion="34" android:compileSdkVersionCodename="14"', 'android:compileSdkVersion="36" android:compileSdkVersionCodename="16"')
+m = m.replace('platformBuildVersionCode="34" platformBuildVersionName="14"', 'platformBuildVersionCode="36" platformBuildVersionName="16"')
+if flavor == "play":
+    m = m.replace('<uses-permission android:name="android.permission.RECEIVE_SMS"/>', "")
+    m = m.replace('<uses-permission android:name="android.permission.READ_SMS"/>', "")
+    m = re.sub(r'<receiver android:exported="true" android:name="com.rattle.app.receiver.BankSmsReceiver".*?</receiver>', "", m, flags=re.S)
+else:
+    m = m.replace('<uses-permission android:name="android.permission.INTERNET"/>',
+                  '<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>')
+# old ShakeService no longer used for capture; drop its microphone/dataSync types (Android 15 boot rules)
+m = m.replace('android:foregroundServiceType="dataSync|microphone|specialUse" android:name="com.rattle.app.service.ShakeService"',
+              'android:foregroundServiceType="specialUse" android:name="com.rattle.app.service.ShakeService"')
+m = m.replace('<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>', "")
+m = m.replace('<uses-feature android:name="android.hardware.telephony" android:required="false"/>',
+              '<uses-feature android:name="android.hardware.telephony" android:required="false"/>\n    <uses-feature android:name="android.hardware.nfc" android:required="false"/>\n    <uses-feature android:name="android.hardware.sensor.proximity" android:required="false"/>\n    <uses-feature android:name="android.hardware.sensor.gyroscope" android:required="false"/>\n    <uses-feature android:name="android.hardware.microphone" android:required="false"/>')
+
+T = 'android:theme="@android:style/Theme.Material.NoActionBar"'
+acts = ["HistoryActivity", "ReportsActivity", "RemindersActivity", "SplitsActivity", "BackupActivity", "SyncActivity",
+        "ShakeActivity", "SetupActivity", "SettingsActivity", "LegacyActivity"]
+comp = []
+comp.append('''        <activity android:exported="true" android:label="Rattle+" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:name="com.rattle.ext.HubActivity" %s android:taskAffinity="com.rattle.plus">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>''' % T)
+for a in acts:
+    comp.append('        <activity android:exported="false" android:name="com.rattle.ext.%s" %s/>' % (a, T))
+comp.append('''        <activity android:exported="true" android:label="Add to Rattle" android:name="com.rattle.ext.CaptureActivity" %s android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="image/*"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.rattle.ext.SCAN"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+        </activity>''' % T)
+comp.append('''        <activity android:exported="true" android:label="Rattle" android:name="com.rattle.ext.LinkActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:noHistory="false">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="rattle"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="rattle"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+        </activity>''')
+comp.append('''        <service android:exported="false" android:name="com.rattle.ext.GestureService" android:foregroundServiceType="specialUse|microphone">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Detects a deliberate double wrist-flick (and optional offline wake word) to open quick expense capture while the screen is on."/>
+        </service>
+        <receiver android:exported="true" android:name="com.rattle.ext.Tick">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
+        <receiver android:exported="false" android:name="com.rattle.ext.PaidReceiver"/>
+        <receiver android:exported="false" android:name="com.rattle.ext.ReplyReceiver"/>
+        <receiver android:exported="true" android:label="Rattle: today &amp; month" android:name="com.rattle.ext.Widget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/plus_widget_info"/>
+        </receiver>''')
+m = m.replace("    </application>", "\n".join(comp) + "\n    </application>", 1)
+m = m.replace('<uses-permission android:name="android.permission.VIBRATE"/>',
+              '<uses-permission android:name="android.permission.VIBRATE"/>\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>' if "USE_BIOMETRIC" not in m else '<uses-permission android:name="android.permission.VIBRATE"/>')
+wr(p, m)
+
+# ---------------- resources ----------------
+fp = os.path.join(B, "res", "xml", "file_paths.xml")
+sub_once(fp, "</paths>", '    <cache-path name="plus" path="plus/" />\n    <files-path name="receipts" path="receipts/" />\n    <files-path name="logs" path="logs/" />\n</paths>')
+shortcuts = os.path.join(B, "res", "xml", "shortcuts.xml")
+extra_sc = ""
+for sid, short, long_, host in [("plus_scan", "Scan receipt", "Scan a bill or screenshot", "scan"),
+                                ("plus_voice", "Voice add", "Say an expense", "voice"),
+                                ("plus_report", "Reports", "Monthly PDF & Excel", "report")]:
+    extra_sc += '''    <shortcut android:icon="@drawable/ic_quick_add_shortcut" android:enabled="true" android:shortcutId="%s" android:shortcutShortLabel="@string/%s" android:shortcutLongLabel="@string/%s_long">
+        <intent android:targetPackage="com.rattle.app" android:action="android.intent.action.VIEW" android:targetClass="com.rattle.ext.LinkActivity" android:data="rattle://%s" />
+    </shortcut>
+''' % (sid, sid, sid, host)
+sub_once(shortcuts, "</shortcuts>", extra_sc + "</shortcuts>")
+st = os.path.join(B, "res", "values", "strings.xml")
+sub_once(st, "</resources>", '''    <string name="plus_scan">Scan receipt</string>
+    <string name="plus_scan_long">Scan a bill or payment screenshot</string>
+    <string name="plus_voice">Voice add</string>
+    <string name="plus_voice_long">Say an expense</string>
+    <string name="plus_report">Reports</string>
+    <string name="plus_report_long">Monthly PDF &amp; Excel</string>
+</resources>''')
+for root_, _, files in os.walk(EXTRA):
+    for f in files:
+        rel = os.path.relpath(os.path.join(root_, f), EXTRA)
+        dst = os.path.join(B, rel)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copy(os.path.join(root_, f), dst)
+wr(os.path.join(B, "assets", "flavor.txt"), flavor)
+if flavor == "play" or not keep_x86:
+    pass  # libs filtered after build
+# ---------------- build ----------------
+unsigned = os.path.join(W, "Rattle_%s_unsigned.apk" % flavor)
+r = subprocess.run([JAVA, "-jar", APKTOOL, "b", "-f", B, "-o", unsigned], capture_output=True, text=True)
+if r.returncode != 0:
+    print(r.stdout[-3000:], r.stderr[-3000:]); sys.exit(1)
+
+# add Rattle+ dex (+ optional extra library dexes) and drop x86 libs for release builds
+final_unsigned = unsigned.replace("_unsigned", "_merged")
+zin = zipfile.ZipFile(unsigned)
+names = zin.namelist()
+n = 2
+while "classes%d.dex" % n in names:
+    n += 1
+extra_dex = [DEX] + sorted(os.path.join(W, "ext", "libdex", f) for f in os.listdir(os.path.join(W, "ext", "libdex"))) if os.path.isdir(os.path.join(W, "ext", "libdex")) else [DEX]
+with zipfile.ZipFile(final_unsigned, "w") as zout:
+    for it in zin.infolist():
+        if not keep_x86 and it.filename.startswith(("lib/x86_64/", "lib/x86/")):
+            continue
+        data = zin.read(it.filename)
+        zout.writestr(it, data)
+    for d in extra_dex:
+        zi = zipfile.ZipInfo("classes%d.dex" % n, date_time=(2026, 12, 8, 0, 0, 0))
+        zi.compress_type = zipfile.ZIP_DEFLATED
+        zout.writestr(zi, open(d, "rb").read())
+        n += 1
+zin.close()
+outdir = os.path.join(R, "output")
+os.makedirs(outdir, exist_ok=True)
+r = subprocess.run([JAVA, "-jar", SIGNER, "-a", final_unsigned, "-o", os.path.join(W, "signed_" + flavor), "--allowResign"], capture_output=True, text=True)
+print(r.stdout[-800:])
+signed = [f for f in os.listdir(os.path.join(W, "signed_" + flavor)) if f.endswith(".apk")][0]
+dst = os.path.join(outdir, "Rattle_v%s_%s%s.apk" % (VERSION_NAME, flavor, "_x86test" if keep_x86 else ""))
+shutil.copy(os.path.join(W, "signed_" + flavor, signed), dst)
+print("OK ->", dst, os.path.getsize(dst) // 1024, "KB")

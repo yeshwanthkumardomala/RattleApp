@@ -1,0 +1,1 @@
+package com.rattle.app.util; import java.util.List; public final class VoiceExpenseParser { public static final VoiceExpenseParser INSTANCE = null; public final List<ParsedVoiceExpense> parseMultiple(String t, List l){return null;} }

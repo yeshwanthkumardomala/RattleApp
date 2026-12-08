@@ -1,0 +1,1 @@
+package com.rattle.app.util; import com.rattle.app.data.model.ExpenseCategory; public final class ParsedReceipt { public final Double getAmount(){return null;} public final String getMerchantName(){return null;} public final ExpenseCategory getSuggestedCategory(){return null;} }

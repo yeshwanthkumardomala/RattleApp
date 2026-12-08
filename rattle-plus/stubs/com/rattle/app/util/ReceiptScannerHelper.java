@@ -1,0 +1,1 @@
+package com.rattle.app.util; public final class ReceiptScannerHelper { public static final ReceiptScannerHelper INSTANCE = null; public final Object scanReceiptUri(android.content.Context c, android.net.Uri u, w3.d d){return null;} public final ParsedReceipt extractReceiptDetailsFromText(String s){return null;} }
