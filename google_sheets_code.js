@@ -70,6 +70,13 @@ function doPost(e) {
     var data = JSON.parse(rawData);
     var entriesAdded = 0;
 
+    // v2.7: Rattle+ sends {action:"upsert"|"delete", id, ...} when a past entry is
+    // edited or deleted. Match the row by Transaction ID instead of appending a duplicate.
+    if (data.action === "upsert" || data.action === "delete") {
+      var r = applyExpenseAction_(getOrCreateExpensesSheet(), data);
+      return json_({ status: "success", action: data.action, result: r, timestamp: new Date().toISOString() });
+    }
+
     if (data.expenses && Array.isArray(data.expenses)) {
       var expenseSheet = getOrCreateExpensesSheet();
       for (var i = 0; i < data.expenses.length; i++) {
@@ -88,7 +95,7 @@ function doPost(e) {
       var singleExpenseSheet = getOrCreateExpensesSheet();
       appendExpenseRow(singleExpenseSheet, data);
       entriesAdded = 1;
-    } else if (data.content !== undefined) {
+    } else if (entriesAdded === 0 && data.content !== undefined) {
       var singleJournalSheet = getOrCreateJournalSheet();
       appendJournalRow(singleJournalSheet, data);
       entriesAdded = 1;
@@ -112,20 +119,51 @@ function doPost(e) {
   }
 }
 
-function appendExpenseRow(sheet, item) {
+// Column 7 holds the Transaction ID. Values may be numbers or strings (with a ' prefix).
+function findExpenseRow_(sheet, id) {
+  var last = sheet.getLastRow();
+  if (last < 2) return -1;
+  var want = String(id).replace(/^'/, "");
+  var ids = sheet.getRange(2, 7, last - 1, 1).getValues();
+  for (var i = 0; i < ids.length; i++) {
+    if (String(ids[i][0]).replace(/^'/, "") === want) return i + 2;
+  }
+  return -1;
+}
+
+function expenseRowValues_(item) {
   var dateStr = item.date || item.createdAt || new Date().toISOString();
   var parsedDate = new Date(dateStr);
   if (isNaN(parsedDate.getTime())) parsedDate = new Date();
-  var formattedDate = Utilities.formatDate(parsedDate, Session.getScriptTimeZone(), "yyyy-MM-dd");
-  var formattedTime = Utilities.formatDate(parsedDate, Session.getScriptTimeZone(), "HH:mm:ss");
+  var tz = Session.getScriptTimeZone();
+  return [
+    Utilities.formatDate(parsedDate, tz, "yyyy-MM-dd"),
+    Utilities.formatDate(parsedDate, tz, "HH:mm:ss"),
+    parseFloat(item.amount) || 0.0,
+    safe_(item.category || "General"),
+    safe_(item.walletName || item.wallet || "Cash"),
+    safe_(item.note || ""),
+    item.id !== undefined && item.id !== null && item.id !== "" ? safe_(item.id) : ""
+  ];
+}
 
-  var amount = parseFloat(item.amount) || 0.0;
-  var category = safe_(item.category || "General");
-  var wallet = safe_(item.walletName || item.wallet || "Cash");
-  var note = safe_(item.note || "");
-  var id = item.id ? safe_(item.id) : "";
+// Returns "updated", "appended", "deleted", "not_found" or "missing_id".
+function applyExpenseAction_(sheet, item) {
+  if (item.id === undefined || item.id === null || item.id === "") return "missing_id";
+  var row = findExpenseRow_(sheet, item.id);
+  if (item.action === "delete") {
+    if (row < 0) return "not_found";
+    sheet.deleteRow(row);
+    return "deleted";
+  }
+  var values = expenseRowValues_(item);
+  if (row < 0) { sheet.appendRow(values); return "appended"; }
+  sheet.getRange(row, 1, 1, values.length).setValues([values]);
+  return "updated";
+}
 
-  sheet.appendRow([formattedDate, formattedTime, amount, category, wallet, note, id]);
+function appendExpenseRow(sheet, item) {
+  sheet.appendRow(expenseRowValues_(item));
 }
 
 function appendJournalRow(sheet, item) {
