@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pw_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:gravity="center_vertical" android:padding="12dp"
+    android:background="@drawable/widget_background">
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Today" android:textColor="#B8B2A3" android:textSize="12sp"/>
+        <TextView android:id="@+id/pw_today" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="₹0" android:textColor="#C5A059" android:textSize="24sp" android:textStyle="bold"/>
+        <TextView android:id="@+id/pw_month" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#F5EFE0" android:textSize="12sp"/>
+        <TextView android:id="@+id/pw_budget" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#B8B2A3" android:textSize="12sp"/>
+    </LinearLayout>
+    <TextView android:id="@+id/pw_add" android:layout_width="52dp" android:layout_height="52dp" android:gravity="center" android:text="+"
+        android:textSize="30sp" android:textColor="#0B1320" android:background="#C5A059"/>
+</LinearLayout>

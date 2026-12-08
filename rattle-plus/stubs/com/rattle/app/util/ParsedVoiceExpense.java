@@ -1,0 +1,1 @@
+package com.rattle.app.util; import com.rattle.app.data.model.ExpenseCategory; public final class ParsedVoiceExpense { public final Double getAmount(){return null;} public final ExpenseCategory getCategory(){return null;} public final String getMerchant(){return null;} public final String getNote(){return null;} public final Long getWalletId(){return null;} }

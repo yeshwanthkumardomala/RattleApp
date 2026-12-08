@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; connect-src https://www.googleapis.com https://oauth2.googleapis.com; frame-src https://accounts.google.com/gsi/; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>Rattle for PC</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<meta name="theme-color" content="#0B1320">
+</head>
+<body>
+<header>
+  <div class="brand">⚡ RATTLE <span>for PC</span></div>
+  <div id="who"></div>
+</header>
+
+<main>
+  <section id="login" class="card narrow">
+    <h1>Your private ledger, on your PC</h1>
+    <p>Data comes only from <b>your own Google Drive</b> (hidden app folder) and is decrypted <b>here in your browser</b> with your sync password. Nothing is stored on any server or on GitHub.</p>
+    <label>Google sign-in client ID <small>(one-time, from your Google Cloud project — see setup guide)</small></label>
+    <input id="clientId" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off">
+    <label>Sync password <small>(same as on your phone)</small></label>
+    <input id="pw" type="password" autocomplete="current-password">
+    <button id="go">Sign in with Google &amp; unlock</button>
+    <p id="loginMsg" class="msg"></p>
+  </section>
+
+  <section id="app" hidden>
+    <div class="toolbar">
+      <button id="prev">◀</button><h2 id="monthTitle"></h2><button id="next">▶</button>
+      <input id="search" placeholder="🔍 Search">
+      <select id="catFilter"></select>
+      <button id="add">➕ Expense</button>
+      <button id="addInc">➕ Income</button>
+      <button id="pdf">🖨 Monthly PDF</button>
+      <button id="csv">CSV</button>
+      <button id="save" class="primary">💾 Save to Drive</button>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="charts">
+      <div class="card"><h3>Spending by category</h3><canvas id="donut" width="520" height="260"></canvas></div>
+      <div class="card"><h3>Daily spending</h3><canvas id="bars" width="620" height="260"></canvas></div>
+    </div>
+    <div class="card"><h3>Transactions <small id="count"></small></h3>
+      <table id="tbl"><thead><tr><th>Date</th><th>Merchant / note</th><th>Category</th><th>Wallet</th><th>Trip</th><th class="r">Amount</th><th></th></tr></thead><tbody></tbody></table>
+    </div>
+    <p id="status" class="msg"></p>
+  </section>
+
+  <dialog id="dlg">
+    <form method="dialog" id="form">
+      <h3 id="dlgTitle">Expense</h3>
+      <label>Amount (₹)</label><input id="fAmount" type="number" step="0.01" min="0" required>
+      <label>Merchant / note</label><input id="fNote">
+      <label id="fCatL">Category</label><select id="fCat"></select>
+      <label id="fWalletL">Wallet</label><input id="fWallet" list="wallets"><datalist id="wallets"></datalist>
+      <label>Date &amp; time</label><input id="fDate" type="datetime-local" required>
+      <label id="fTripL">Trip / event tag</label><input id="fTrip">
+      <div class="row"><button value="cancel">Cancel</button><button id="fDelete" value="delete" class="danger">Delete</button><button value="ok" class="primary">Save</button></div>
+    </form>
+  </dialog>
+</main>
+
+<section id="print" aria-hidden="true"></section>
+
+<footer>Rattle · Developed by <b>Yeshwanth Kumar Domala (DYK)</b> · © 2026 Yeshwanth Kumar Domala. All rights reserved.</footer>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+package com.rattle.app.util; public final class BankSmsParser { public static final BankSmsParser INSTANCE = null; public final ParsedBankTransaction parse(String s, String b){return null;} public final boolean isOtpOrPromotional(String b){return false;} }
