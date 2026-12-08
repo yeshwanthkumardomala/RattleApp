@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rattle Privacy Policy</title>
+<style>
+  :root { --bg:#0B1320; --card:#16223A; --ink:#F5EFE0; --sub:#B8B2A3; --gold:#C5A059; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 "Segoe UI", system-ui, sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:24px 16px 60px; }
+  h1 { color:var(--gold); font-size:26px; margin-bottom:4px; }
+  h2 { color:var(--gold); font-size:18px; margin-top:28px; }
+  p, li { color:var(--ink); } small, .sub { color:var(--sub); }
+  .card { background:var(--card); border-radius:12px; padding:14px 16px; margin:14px 0; }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid #22304d; vertical-align:top; }
+  th { color:var(--gold); font-weight:600; }
+  a { color:var(--gold); }
+</style>
+</head>
+<body>
+<main>
+<h1>Rattle Privacy Policy</h1>
+<p class="sub">Applies to the Rattle Android app (including Rattle+ features) and Rattle for PC. Effective: 8 December 2026.</p>
+
+<div class="card">
+  <strong>Short version:</strong> Rattle has no server and no account of its own. Your expenses stay on your phone.
+  Data leaves your phone only when <em>you</em> turn on a feature that sends it to <em>your own</em> Google Drive or Google Sheet.
+  There are no ads, no analytics and no tracking.
+</div>
+
+<h2>1. What Rattle stores on your phone</h2>
+<ul>
+  <li>Expenses, income, wallets, budgets, reminders, trips, splits and notes you enter.</li>
+  <li>Receipt photos you attach.</li>
+  <li>Text Rattle reads to log payments for you (see section 2).</li>
+  <li>A local crash log, kept on the phone. It is only shared if you tap "Share crash log" yourself.</li>
+</ul>
+<p>Phone and cloud backups of the app are turned off, so this data is not copied into Android or Google backups.</p>
+
+<h2>2. Payment messages and notifications</h2>
+<ul>
+  <li><strong>Payment notifications</strong> (if you grant notification access): Rattle reads only notifications from payment and bank apps (such as Google Pay, PhonePe, Paytm and bank apps) to detect a payment. Other apps' notifications are ignored.</li>
+  <li><strong>Bank SMS</strong> (GitHub/sideload version only, if you allow it): Rattle reads bank transaction messages to suggest entries. Messages from personal phone numbers are ignored. The Google Play version does not use SMS at all.</li>
+</ul>
+<p>This text is processed on the phone and is never sent anywhere by Rattle.</p>
+
+<h2>3. Camera, microphone and motion sensors</h2>
+<ul>
+  <li><strong>Camera:</strong> used only when you scan a receipt. Text recognition runs on the phone.</li>
+  <li><strong>Microphone:</strong> used only for voice entry. Rattle asks Android's speech service to work offline. On some phones that service may still use Google's online speech recognition, under Google's privacy policy.</li>
+  <li><strong>Motion sensors:</strong> used to detect the shake gesture. Sensor readings are not stored.</li>
+</ul>
+
+<h2>4. Optional features that send data</h2>
+<table>
+  <tr><th>Feature</th><th>What is sent</th><th>Where</th></tr>
+  <tr><td>Google Drive sync</td><td>Your ledger, <strong>encrypted on the phone</strong> with your sync password (AES-256-GCM) before upload</td><td>A hidden app folder in <em>your</em> Google Drive. Google cannot read it, and neither can the developer.</td></tr>
+  <tr><td>Google Sheets sync</td><td>Expense date, amount, category, wallet, note and ID</td><td>The Google Sheet <em>you</em> set up, through your own Apps Script link</td></tr>
+  <tr><td>Encrypted backup</td><td>Your ledger, encrypted with your backup password</td><td>A file or folder <em>you</em> choose</td></tr>
+  <tr><td>Exports (PDF, Excel, CSV) and Share</td><td>The report you create</td><td>Only where you send or save it</td></tr>
+  <tr><td>Update check (GitHub version only)</td><td>A request for the latest version number; no personal data</td><td>GitHub</td></tr>
+</table>
+
+<h2>5. Rattle for PC</h2>
+<p>Rattle for PC runs in your browser. It signs in to your Google account only to read and write Rattle's encrypted file in your Drive, and decrypts it in the browser with your sync password. Nothing is sent to the developer.</p>
+
+<h2>6. Your control</h2>
+<ul>
+  <li>Edit or delete any entry at any time. Deletions also sync to your other devices.</li>
+  <li>Turn off Drive or Sheets sync, or sign out of Google, in Rattle+ settings.</li>
+  <li>Uninstalling the app removes all its data from the phone. Files in your own Drive, Sheet or backup folder stay there until you delete them.</li>
+  <li>If you forget your sync or backup password, the encrypted data cannot be recovered by anyone.</li>
+</ul>
+
+<h2>7. Children</h2>
+<p>Rattle is a personal finance tool for adults and is not directed at children under 13.</p>
+
+<h2>8. Changes and contact</h2>
+<p>If this policy changes, the new version will be posted on this page with a new date.
+Questions: open an issue at <a href="https://github.com/yeshwanthkumardomala/RattleApp/issues">github.com/yeshwanthkumardomala/RattleApp</a>.</p>
+
+<p><small>Rattle by Yeshwanth Kumar Domala (DYK). © 2026. All rights reserved.</small></p>
+</main>
+</body>
+</html>
