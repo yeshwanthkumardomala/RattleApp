@@ -37,9 +37,14 @@ public final class Legacy {
         }
         q.close();
         if (Db.tableExists(d, "today_sessions")) {
-            Cursor s = d.rawQuery("SELECT COUNT(*), COALESCE(SUM(duration_seconds),0) FROM today_sessions", null);
-            if (s.moveToFirst()) b.append("\n## Focus sessions\n").append(s.getInt(0)).append(" sessions, ").append(s.getLong(1) / 3600).append(" hours total\n");
-            s.close();
+            for (String col : new String[]{"elapsed_seconds", "duration_seconds"}) { // v2.1 vs 1.3 schema
+                try {
+                    Cursor s = d.rawQuery("SELECT COUNT(*), COALESCE(SUM(" + col + "),0) FROM today_sessions", null);
+                    if (s.moveToFirst()) b.append("\n## Focus sessions\n").append(s.getInt(0)).append(" sessions, ").append(String.format(Locale.US, "%.1f", s.getLong(1) / 3600.0)).append(" hours total\n");
+                    s.close();
+                    break;
+                } catch (Exception ignored) {}
+            }
         }
         return b.toString();
     }

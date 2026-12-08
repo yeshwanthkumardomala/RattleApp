@@ -5,7 +5,7 @@ Output: Rattle/output/Rattle_v2.7.0_<flavor>.apk (debug-signed, zipaligned)
 """
 import os, re, shutil, subprocess, sys, zipfile
 
-R = os.environ.get("RATTLE_HOME", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+R = r"C:\Users\sarik\Downloads\Rattle"
 W = os.path.join(R, "work")
 SRC = os.path.join(W, "patch_v261")
 JAVA = os.path.join(R, r"tools\jdk\jdk-21.0.13.1+2\bin\java.exe")
@@ -95,6 +95,17 @@ method_insert_after(p, ".method public static c(Landroid/content/Context;Ljava/i
 p = os.path.join(B, "smali", "q3.1", "c.smali")
 url = "https://raw.githubusercontent.com/yeshwanthkumardomala/RattleApp/v2.7/version.json" if flavor == "full" else "https://updates.invalid/none.json"
 sub_once(p, "https://raw.githubusercontent.com/yeshwanthkumardomala/RattleApp/main/version.json", url)
+
+# 6) v2.6.0 bug: migration 4->5 never created the unique budgets index Room expects -> every
+#    v2.1 user crashed on first launch of 2.6. Dedupe then create it (verified by check_migration.py).
+p = sm("com", "rattle", "app", "data", "local", "DatabaseMigrations$MIGRATION_4_5$1.smali")
+s = rd(p)
+i = s.index(".method public migrate(LC1/a;)V"); j = s.index("return-void", i)
+fix = ""
+for sql in [l for l in rd(os.path.join(W, "migration_fix.sql")).splitlines() if l.strip()]:
+    assert '"' not in sql and "\\" not in sql
+    fix += '    const-string v0, "%s"\n    invoke-interface {p1, v0}, LC1/a;->l(Ljava/lang/String;)V\n\n' % sql
+wr(p, s[:j] + "# RATTLE-PATCH: missing budgets index\n" + fix + "    " + s[j:])
 
 # ---------------- apktool.yml ----------------
 p = os.path.join(B, "apktool.yml")
