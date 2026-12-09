@@ -1,0 +1,359 @@
+package com.dyk.rattle.ui.settings
+
+import android.Manifest
+import android.app.StatusBarManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.graphics.drawable.Icon as AndroidIcon
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.net.Uri
+import android.os.Build
+import android.os.SystemClock
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.dyk.rattle.R
+import com.dyk.rattle.capture.GestureService
+import com.dyk.rattle.capture.Perms
+import com.dyk.rattle.capture.QuickTile
+import com.dyk.rattle.core.Periods
+import com.dyk.rattle.core.ShakeDetector
+import com.dyk.rattle.data.Prefs
+import com.dyk.rattle.data.Repo
+import com.dyk.rattle.sync.Sheets
+import com.dyk.rattle.ui.kit.Group
+import com.dyk.rattle.ui.kit.Meter
+import com.dyk.rattle.ui.kit.Panel
+import com.dyk.rattle.ui.kit.PrimaryButton
+import com.dyk.rattle.ui.kit.SecondaryButton
+import com.dyk.rattle.ui.kit.SwitchRow
+import com.dyk.rattle.ui.theme.LocalSemantic
+import com.dyk.rattle.ui.theme.Space
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** A requirement row: green tick when done, otherwise a button that opens the right system screen. */
+@Composable
+private fun Requirement(title: String, why: String, ok: Boolean, action: String, onFix: () -> Unit) {
+    val sem = LocalSemantic.current
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = Space.l, vertical = Space.m), verticalAlignment = Alignment.CenterVertically) {
+        Icon(if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline, null, tint = if (ok) sem.income else sem.warning)
+        Spacer(Modifier.width(Space.l))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(if (ok) "Done" else why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (!ok) TextButton(onClick = onFix) { Text(action) }
+    }
+}
+
+@Composable
+fun CaptureScreen(onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val s by Prefs.state.collectAsState()
+    var tick by remember { mutableIntStateOf(0) }       // re-check permissions when returning from system screens
+    LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose { } }
+    val overlay = remember(tick) { Perms.canOverlay(ctx) }
+    val battery = remember(tick) { Perms.batteryFree(ctx) }
+    val notify = remember(tick) { Perms.canNotify(ctx) }
+    val sms = remember(tick) { Perms.hasSms(ctx) }
+    val listener = remember(tick) { Perms.listenerOn(ctx) }
+    val gyro = remember { Perms.hasGyro(ctx) }
+    var smsDenied by remember { mutableStateOf(false) }
+
+    val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
+    val smsPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        tick++
+        if (granted) Prefs.edit { putBoolean("sms_on", true) } else smsDenied = true
+    }
+
+    fun setShake(on: Boolean) {
+        Prefs.edit { putBoolean("shake_on", on) }
+        if (on && Build.VERSION.SDK_INT >= 33 && !Perms.canNotify(ctx)) notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+        GestureService.sync(ctx)
+    }
+    fun restartService() = GestureService.sync(ctx).also { ctx.startForegroundServiceSafe() }
+
+    SubPage("Capture", onBack) {
+        // ------------------------------------------------ shake
+        Group("Shake to add") {
+            SwitchRow("Shake to add", s.shakeOn, ::setShake, "Flick your phone twice to open Quick entry over any app")
+            AnimatedVisibility(s.shakeOn) {
+                Column {
+                    Divider()
+                    Requirement("Open over other apps", "Needed to open Quick entry straight away, without a notification", overlay, "Allow") { Perms.open(ctx, Perms.overlayIntent(ctx)) }
+                    Divider()
+                    Requirement("Battery: no restrictions", "Stops the phone from pausing the shake listener", battery, "Allow") { Perms.open(ctx, Perms.batteryIntent(ctx)) }
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        Divider()
+                        Requirement("Notifications", "Android shows a small notice while shake is listening", notify, "Allow") {
+                            notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    }
+                }
+            }
+        }
+
+        AnimatedVisibility(s.shakeOn) {
+            Column {
+                Group("Gesture") {
+                    Column(Modifier.padding(Space.l)) {
+                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                            val styles = listOf(ShakeDetector.STYLE_DOUBLE_FLICK to "Double flick", ShakeDetector.STYLE_CHOP to "Chop", ShakeDetector.STYLE_TWIST to "Twist")
+                            styles.forEachIndexed { i, (k, label) ->
+                                SegmentedButton(s.shakeStyle == k, { Prefs.edit { putInt("shake_style", k) }; restartService() },
+                                    SegmentedButtonDefaults.itemShape(i, styles.size), enabled = k != ShakeDetector.STYLE_TWIST || gyro, label = { Text(label, maxLines = 1) })
+                            }
+                        }
+                        Spacer(Modifier.size(Space.s))
+                        Text(
+                            when (s.shakeStyle) {
+                                ShakeDetector.STYLE_CHOP -> "Two quick sideways chops."
+                                ShakeDetector.STYLE_TWIST -> "Twist your wrist twice."
+                                else -> "Two quick flicks of the wrist, like shaking a thermometer. Works on every phone."
+                            } + if (!gyro) " Twist needs a gyroscope, which this phone doesn't have." else "",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.size(Space.l))
+                        Text("Sensitivity", style = MaterialTheme.typography.bodyLarge)
+                        Spacer(Modifier.size(Space.s))
+                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                            listOf("Low", "Medium", "High").forEachIndexed { i, label ->
+                                SegmentedButton(s.shakeSensitivity == i, { Prefs.edit { putInt("shake_sens", i) }; restartService() },
+                                    SegmentedButtonDefaults.itemShape(i, 3), label = { Text(label) })
+                            }
+                        }
+                    }
+                    Divider()
+                    SwitchRow("Ignore Moto chop gesture", s.avoidMotoChop, { Prefs.edit { putBoolean("avoid_moto_chop", it) }; restartService() },
+                        if (Prefs.isMoto()) "Recommended on this Motorola: Moto's \"chop twice\" torch won't also open Quick entry"
+                        else "For Motorola phones that use \"chop twice\" for the torch")
+                    Divider()
+                    SwitchRow("Vibrate when it opens", s.shakeVibrate, { Prefs.edit { putBoolean("shake_vibrate", it) } })
+                }
+                ShakeTester(s.shakeStyle, s.shakeSensitivity, s.avoidMotoChop)
+                if (Build.VERSION.SDK_INT >= 33) {
+                    Spacer(Modifier.size(Space.s))
+                    SecondaryButton("Add \"Add expense\" to Quick Settings", { addTile(ctx) }, Modifier.padding(horizontal = Space.l).fillMaxWidth())
+                }
+            }
+        }
+
+        MoreCaptureGroups()
+
+        // ------------------------------------------------ SMS
+        Group("Bank SMS") {
+            SwitchRow("Read bank SMS", s.smsOn && sms, { on ->
+                if (!on) Prefs.edit { putBoolean("sms_on", false) }
+                else if (sms) Prefs.edit { putBoolean("sms_on", true) }
+                else smsPerm.launch(Manifest.permission.RECEIVE_SMS)
+            }, "Debits and credits from your bank show up in Detected payments for one-tap adding. OTPs and offers are ignored.")
+            if (smsDenied && !sms) {
+                Divider()
+                Requirement("SMS permission", "Android blocked it. Allow SMS for Rattle in app settings.", false, "Open") {
+                    Perms.open(ctx, Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName)))
+                }
+            }
+        }
+
+        // ------------------------------------------------ notifications
+        Group("Payment app alerts") {
+            SwitchRow("Read payment app alerts", s.notifOn && listener, { on ->
+                Prefs.edit { putBoolean("notif_on", on) }
+                if (on && !listener) Perms.open(ctx, Perms.listenerIntent(ctx))
+            }, "Only GPay, PhonePe, Paytm, BHIM and bank apps. Same payment from SMS and an app is added once.")
+            if (s.notifOn && !listener) {
+                Divider()
+                Requirement("Notification access", "Turn on Rattle in the list that opens", false, "Allow") { Perms.open(ctx, Perms.listenerIntent(ctx)) }
+            }
+        }
+        Hint("Everything stays on this phone. Messages that aren't payments are never stored.")
+    }
+}
+
+private fun Context.startForegroundServiceSafe() { /* sync() already (re)starts it with the new settings */ }
+
+private fun addTile(ctx: Context) {
+    if (Build.VERSION.SDK_INT < 33) return
+    val sbm = ctx.getSystemService(StatusBarManager::class.java)
+    sbm.requestAddTileService(ComponentName(ctx, QuickTile::class.java), ctx.getString(R.string.tile_label),
+        AndroidIcon.createWithResource(ctx, R.drawable.ic_tile), ctx.mainExecutor) { }
+}
+
+/** Live test: shows the motion strength and confirms when the gesture is recognised (doesn't open Quick entry). */
+@Composable
+private fun ShakeTester(style: Int, sensitivity: Int, avoidMotoChop: Boolean) {
+    val ctx = LocalContext.current
+    var strength by remember { mutableFloatStateOf(0f) }
+    var hits by remember { mutableIntStateOf(0) }
+    var lastHit by remember { mutableStateOf(0L) }
+    val det = remember(style, sensitivity, avoidMotoChop) {
+        ShakeDetector().apply { this.style = style; threshold = ShakeDetector.SENS[sensitivity.coerceIn(0, 2)]; this.avoidMotoChop = avoidMotoChop; cooldownMs = 1200 }
+    }
+    // only while this screen is actually visible (pauses when the app goes to the background)
+    LifecycleResumeEffect(det) {
+        GestureService.testing = true
+        val sm = ctx.getSystemService(SensorManager::class.java)
+        val l = object : SensorEventListener {
+            override fun onSensorChanged(e: SensorEvent) {
+                val t = SystemClock.elapsedRealtime()
+                val fired = if (e.sensor.type == Sensor.TYPE_GYROSCOPE) det.onGyro(e.values[0], e.values[1], e.values[2], t)
+                else det.onAccel(e.values[0], e.values[1], e.values[2], t)
+                strength = 0.85f * strength + 0.15f * (det.lastStrength / det.threshold)
+                if (fired) { hits++; lastHit = System.currentTimeMillis(); GestureService.vibrate(ctx) }
+            }
+            override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+        }
+        sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sm.registerListener(l, it, SensorManager.SENSOR_DELAY_GAME) }
+        if (style == ShakeDetector.STYLE_TWIST) sm.getDefaultSensor(Sensor.TYPE_GYROSCOPE)?.let { sm.registerListener(l, it, SensorManager.SENSOR_DELAY_GAME) }
+        onPauseOrDispose { sm.unregisterListener(l); GestureService.testing = false }
+    }
+    var showOk by remember { mutableStateOf(false) }
+    LaunchedEffect(lastHit) { if (lastHit > 0) { showOk = true; delay(1500); showOk = false } }
+    Panel(Modifier.padding(horizontal = Space.l).padding(top = Space.l)) {
+        Text("Try it here", style = MaterialTheme.typography.titleMedium)
+        Text("Flick twice. While this screen is open, Quick entry won't open.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.size(Space.m))
+        Meter(strength, warnAt = 2f, color = if (showOk) LocalSemantic.current.income else MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.size(Space.s))
+        Text(if (showOk) "Recognised. This would open Quick entry." else if (hits > 0) "Recognised $hits ${if (hits == 1) "time" else "times"}" else "Waiting for a double flick…",
+            style = MaterialTheme.typography.bodyMedium, color = if (showOk) LocalSemantic.current.income else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+// ===================================================================== Google Sheets
+
+@Composable
+fun SheetsScreen(onBack: () -> Unit, snack: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val s by Prefs.state.collectAsState()
+    var url by remember { mutableStateOf(s.sheetsUrl) }
+    var testing by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    var syncing by remember { mutableStateOf(false) }
+    val pending by remember { Repo.live { unsyncedCount() } }.collectAsState(initial = 0)
+    val scope = rememberCoroutineScope()
+    val valid = url.trim().startsWith("https://script.google.com/") && url.contains("/exec")
+    val urlError = url.isNotBlank() && !valid
+
+    SubPage("Google Sheets", onBack) {
+        Hint("Rattle can copy every entry to your own Google Sheet. Adding, editing and deleting in Rattle update the same row in the sheet.")
+        Group("1. Set up the sheet (once)") {
+            Column(Modifier.padding(Space.l), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(
+                    "Open a new Google Sheet → Extensions → Apps Script.",
+                    "Paste the Rattle script, then Deploy → New deployment → Web app.",
+                    "Execute as: Me. Who has access: Anyone. Deploy and copy the Web app URL.",
+                ).forEachIndexed { i, t -> Text("${i + 1}.  $t", style = MaterialTheme.typography.bodyMedium) }
+                TextButton(onClick = {
+                    Perms.open(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/yeshwanthkumardomala/RattleApp/blob/v2.7/google_sheets_code.js")))
+                }) { Text("Get the Rattle script") }
+            }
+        }
+        Group("2. Connect") {
+            Column(Modifier.padding(Space.l)) {
+                OutlinedTextField(
+                    value = url, onValueChange = { url = it.trim(); result = null }, label = { Text("Web app URL") },
+                    placeholder = { Text("https://script.google.com/macros/s/…/exec") }, singleLine = true, isError = urlError,
+                    supportingText = { if (urlError) Text("Paste the Web app URL. It starts with https://script.google.com/ and ends with /exec") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                    modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+                )
+                Spacer(Modifier.size(Space.s))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SecondaryButton(if (testing) "Testing…" else "Test connection", {
+                        testing = true; result = null
+                        scope.launch {
+                            val r = withContext(Dispatchers.IO) { Sheets.test(url.trim()) }
+                            testing = false
+                            result = r.fold({ true to "Connected to your sheet" }, { false to (it.message ?: "Couldn't connect") })
+                            if (r.isSuccess) Prefs.edit { putString("sheets_url", url.trim()) }
+                        }
+                    }, enabled = valid && !testing)
+                    if (testing) { Spacer(Modifier.width(Space.m)); CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
+                }
+                result?.let { (ok, msg) ->
+                    Text(msg, style = MaterialTheme.typography.bodyMedium, color = if (ok) LocalSemantic.current.income else MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = Space.s))
+                }
+            }
+            Divider()
+            SwitchRow("Sync to this sheet", s.sheetsOn && s.sheetsUrl.isNotBlank(), { on ->
+                if (on && valid) Prefs.edit { putString("sheets_url", url.trim()); putBoolean("sheets_on", true) } else Prefs.edit { putBoolean("sheets_on", false) }
+                if (on) Sheets.schedule()
+            }, if (!valid) "Enter a valid URL first" else null, enabled = valid)
+        }
+        if (s.sheetsOn && s.sheetsUrl.isNotBlank()) {
+            Group("Status") {
+                Column(Modifier.padding(Space.l)) {
+                    Text(
+                        when {
+                            s.sheetsLastError.isNotBlank() -> "Last attempt failed: ${s.sheetsLastError}"
+                            s.sheetsLastOk > 0 -> "Last synced ${Periods.dayLabel(s.sheetsLastOk).lowercase()} at ${Periods.time(s.sheetsLastOk)}"
+                            else -> "Not synced yet"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (s.sheetsLastError.isNotBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(if (pending == 0) "Everything is up to date" else "$pending ${if (pending == 1) "change" else "changes"} waiting to send",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.size(Space.m))
+                    PrimaryButton(if (syncing) "Syncing…" else "Sync now", {
+                        syncing = true
+                        scope.launch {
+                            val r = withContext(Dispatchers.IO) { Sheets.pushAll() }
+                            syncing = false
+                            snack(r.fold({ if (it == 0) "Already up to date" else "Sent $it ${if (it == 1) "change" else "changes"}" }, { "Sync failed: ${it.message}" }))
+                        }
+                    }, Modifier.fillMaxWidth(), enabled = !syncing, icon = Icons.Rounded.Sync)
+                }
+            }
+        }
+    }
+}

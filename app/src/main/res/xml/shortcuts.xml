@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="add" android:enabled="true" android:icon="@drawable/ic_shortcut_add"
+        android:shortcutShortLabel="@string/shortcut_add">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.dyk.rattle"
+            android:targetClass="com.dyk.rattle.QuickEntryActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="voice" android:enabled="true" android:icon="@drawable/ic_shortcut_voice"
+        android:shortcutShortLabel="@string/shortcut_voice">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.dyk.rattle"
+            android:targetClass="com.dyk.rattle.QuickEntryActivity">
+            <extra android:name="mode" android:value="voice" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="scan" android:enabled="true" android:icon="@drawable/ic_shortcut_scan"
+        android:shortcutShortLabel="@string/shortcut_scan">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.dyk.rattle"
+            android:targetClass="com.dyk.rattle.QuickEntryActivity">
+            <extra android:name="mode" android:value="scan" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="ledger" android:enabled="true" android:icon="@drawable/ic_shortcut_ledger"
+        android:shortcutShortLabel="@string/shortcut_ledger">
+        <intent android:action="com.dyk.rattle.LEDGER" android:targetPackage="com.dyk.rattle"
+            android:targetClass="com.dyk.rattle.MainActivity" />
+    </shortcut>
+</shortcuts>

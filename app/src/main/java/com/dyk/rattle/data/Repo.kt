@@ -1,0 +1,375 @@
+package com.dyk.rattle.data
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.Cursor
+import android.database.sqlite.SQLiteDatabase
+import com.dyk.rattle.core.Categories
+import com.dyk.rattle.core.DetectedPayment
+import com.dyk.rattle.core.Periods
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import java.util.UUID
+import kotlin.math.abs
+
+/**
+ * Single source of truth. Every write bumps [changes]; screens observe queries with [live],
+ * so all screens (and the Quick Entry popup) stay in step without restarts.
+ */
+object Repo {
+    private lateinit var db: Db
+    private val sql: SQLiteDatabase get() = db.writableDatabase
+    val changes = MutableStateFlow(0L)
+    /** Called after each write that Google Sheets should hear about. */
+    var onSheetsDirty: (() -> Unit)? = null
+
+    fun init(c: Context) {
+        if (!::db.isInitialized) db = Db(c.applicationContext)
+    }
+
+    fun <T> live(query: Repo.() -> T): Flow<T> = changes.map { query() }.flowOn(Dispatchers.IO)
+
+    /** Direct database access for backup/restore only. */
+    internal fun raw(): SQLiteDatabase = sql
+
+    /** Tell all screens (and the widget) that data changed outside the normal save paths. */
+    fun changed() = bump(sheets = true)
+
+    /** Called after every change (widget refresh, alerts). */
+    var onChanged: (() -> Unit)? = null
+    /** Called after an expense is saved (budget / unusual-spend alerts). */
+    var onSaved: ((Expense) -> Unit)? = null
+
+    private fun bump(sheets: Boolean = false) {
+        changes.value = changes.value + 1
+        if (sheets) onSheetsDirty?.invoke()
+        onChanged?.invoke()
+    }
+
+    private inline fun <T> Cursor.all(row: Cursor.() -> T): List<T> = use { c -> buildList { while (c.moveToNext()) add(c.row()) } }
+
+    // ---------------- wallets ----------------
+    fun wallets(includeArchived: Boolean = false): List<Wallet> =
+        sql.rawQuery("SELECT id,name,type,is_default,archived,opening FROM wallets ${if (includeArchived) "" else "WHERE archived=0"} ORDER BY is_default DESC, id", null)
+            .all { Wallet(getLong(0), getString(1), getString(2), getInt(3) == 1, getInt(4) == 1, getLong(5)) }
+
+    /** Current balance of every wallet: opening + income - expenses +/- transfers. */
+    fun balances(): Map<Long, Long> {
+        val out = HashMap<Long, Long>()
+        wallets(true).forEach { out[it.id] = it.opening }
+        sql.rawQuery("SELECT wallet_id, kind, to_wallet_id, SUM(amount) FROM expenses GROUP BY wallet_id, kind, to_wallet_id", null).use { c ->
+            while (c.moveToNext()) {
+                val w = c.getLong(0); val k = c.getString(1); val to = c.getLong(2); val a = c.getLong(3)
+                when (k) {
+                    Kind.INCOME -> out[w] = (out[w] ?: 0) + a
+                    Kind.TRANSFER -> { out[w] = (out[w] ?: 0) - a; if (to > 0) out[to] = (out[to] ?: 0) + a }
+                    else -> out[w] = (out[w] ?: 0) - a
+                }
+            }
+        }
+        return out
+    }
+
+    fun defaultWalletId(): Long = wallets().firstOrNull { it.isDefault }?.id ?: wallets().firstOrNull()?.id ?: 1L
+
+    fun saveWallet(w: Wallet): Long {
+        val v = ContentValues().apply { put("name", w.name.trim()); put("type", w.type); put("archived", if (w.archived) 1 else 0); put("opening", w.opening) }
+        val id = if (w.id > 0) { sql.update("wallets", v, "id=?", arrayOf(w.id.toString())); w.id }
+        else { v.put("created_at", System.currentTimeMillis()); sql.insert("wallets", null, v) }
+        if (w.isDefault) setDefaultWallet(id)
+        bump(); return id
+    }
+
+    fun setDefaultWallet(id: Long) {
+        sql.beginTransaction()
+        try {
+            sql.execSQL("UPDATE wallets SET is_default=0")
+            sql.execSQL("UPDATE wallets SET is_default=1, archived=0 WHERE id=?", arrayOf(id))
+            sql.setTransactionSuccessful()
+        } finally { sql.endTransaction() }
+        bump()
+    }
+
+    fun walletUseCount(id: Long): Int = sql.rawQuery("SELECT COUNT(*) FROM expenses WHERE wallet_id=?", arrayOf(id.toString())).use { it.moveToFirst(); it.getInt(0) }
+
+    /** Deletes an unused wallet; a wallet with entries is archived instead (its history stays intact). */
+    fun removeWallet(w: Wallet): Boolean {
+        if (w.isDefault) return false
+        if (walletUseCount(w.id) == 0) sql.delete("wallets", "id=?", arrayOf(w.id.toString()))
+        else sql.execSQL("UPDATE wallets SET archived=1 WHERE id=?", arrayOf(w.id))
+        bump(); return true
+    }
+
+    // ---------------- categories ----------------
+    fun categories(includeHidden: Boolean = false): List<Category> =
+        sql.rawQuery("SELECT key,label,color,icon,built_in,hidden FROM categories ${if (includeHidden) "" else "WHERE hidden=0"} ORDER BY sort, label", null)
+            .all { Category(getString(0), getString(1), getLong(2), getString(3), getInt(4) == 1, getInt(5) == 1) }
+
+    fun categoryMap(): Map<String, Category> = categories(includeHidden = true).associateBy { it.key }
+
+    fun addCategory(label: String, color: Long): String {
+        val key = "C_" + label.trim().uppercase().replace(Regex("[^A-Z0-9]+"), "_").take(24) + "_" + (System.currentTimeMillis() % 10000)
+        val sort = sql.rawQuery("SELECT IFNULL(MAX(sort),0)+1 FROM categories", null).use { it.moveToFirst(); it.getInt(0) }
+        sql.insert("categories", null, ContentValues().apply {
+            put("key", key); put("label", label.trim()); put("color", color); put("icon", "custom"); put("built_in", 0); put("sort", sort)
+        })
+        bump(); return key
+    }
+
+    fun updateCategory(c: Category) {
+        sql.update("categories", ContentValues().apply { put("label", c.label.trim()); put("color", c.color); put("hidden", if (c.hidden) 1 else 0) },
+            "key=?", arrayOf(c.key))
+        bump()
+    }
+
+    fun categoryUseCount(key: String): Int = sql.rawQuery("SELECT COUNT(*) FROM expenses WHERE category=?", arrayOf(key)).use { it.moveToFirst(); it.getInt(0) }
+
+    /** Custom + unused: deleted. Otherwise hidden from pickers (past entries keep their category). */
+    fun removeCategory(c: Category) {
+        if (!c.builtIn && categoryUseCount(c.key) == 0) sql.delete("categories", "key=?", arrayOf(c.key))
+        else sql.execSQL("UPDATE categories SET hidden=1 WHERE key=?", arrayOf(c.key))
+        sql.delete("budgets", "category=?", arrayOf(c.key))
+        bump()
+    }
+
+    // ---------------- expenses ----------------
+    private const val EXP_COLS = "id,uuid,amount,category,wallet_id,note,ts,source,kind,created_at,updated_at,synced,receipt,trip,to_wallet_id"
+    private fun Cursor.expense() = Expense(getLong(0), getString(1), getLong(2), getString(3), getLong(4), getString(5), getLong(6),
+        getString(7), getString(8), getLong(9), getLong(10), getInt(11) == 1, getString(12), getString(13) ?: "", getLong(14))
+
+    data class Filter(val range: LongRange? = null, val text: String = "", val category: String? = null, val walletId: Long? = null,
+                      val kind: String? = Kind.EXPENSE, val trip: String? = null)
+
+    fun expenses(f: Filter, limit: Int = 5000): List<Expense> {
+        val where = ArrayList<String>(); val args = ArrayList<String>()
+        f.range?.let { where += "ts>=? AND ts<=?"; args += it.first.toString(); args += it.last.toString() }
+        f.category?.let { where += "category=?"; args += it }
+        f.walletId?.let { where += "wallet_id=?"; args += it.toString() }
+        f.kind?.let { where += "kind=?"; args += it }
+        f.trip?.let { where += "trip=?"; args += it }
+        if (f.text.isNotBlank()) {
+            // matches the note, the category name, or the amount typed as rupees ("450")
+            where += "(note LIKE ? OR trip LIKE ? OR category IN (SELECT key FROM categories WHERE label LIKE ?) OR CAST(amount/100 AS TEXT)=?)"
+            val like = "%" + f.text.trim() + "%"; args += like; args += like; args += like; args += f.text.trim().replace(",", "")
+        }
+        val w = if (where.isEmpty()) "" else "WHERE " + where.joinToString(" AND ")
+        return sql.rawQuery("SELECT $EXP_COLS FROM expenses $w ORDER BY ts DESC, id DESC LIMIT $limit", args.toTypedArray()).all { expense() }
+    }
+
+    fun recent(limit: Int = 6): List<Expense> = expenses(Filter(kind = null), limit)
+
+    fun sum(range: LongRange, kind: String = Kind.EXPENSE): Long =
+        sql.rawQuery("SELECT IFNULL(SUM(amount),0) FROM expenses WHERE kind=? AND ts>=? AND ts<=?", arrayOf(kind, range.first.toString(), range.last.toString()))
+            .use { it.moveToFirst(); it.getLong(0) }
+
+    fun totals(): Totals = Totals(sum(Periods.today()), sum(Periods.thisMonth()), sum(Periods.thisMonth(), Kind.INCOME), budgets()[""] ?: 0L)
+
+    /** Spending per category in a range, biggest first. */
+    fun byCategory(range: LongRange): List<Pair<String, Long>> =
+        sql.rawQuery("SELECT category, SUM(amount) s FROM expenses WHERE kind='EXPENSE' AND ts>=? AND ts<=? GROUP BY category ORDER BY s DESC",
+            arrayOf(range.first.toString(), range.last.toString())).all { getString(0) to getLong(1) }
+
+    /** Spending per day (epoch day -> paise) in a range. */
+    fun daily(range: LongRange): Map<Long, Long> {
+        val out = HashMap<Long, Long>()
+        sql.rawQuery("SELECT ts, amount FROM expenses WHERE kind='EXPENSE' AND ts>=? AND ts<=?", arrayOf(range.first.toString(), range.last.toString())).use { c ->
+            while (c.moveToNext()) { val d = Periods.date(c.getLong(0)).toEpochDay(); out[d] = (out[d] ?: 0L) + c.getLong(1) }
+        }
+        return out
+    }
+
+    fun firstExpenseTs(): Long? = sql.rawQuery("SELECT MIN(ts) FROM expenses", null).use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
+
+    fun save(e: Expense): Expense {
+        val now = System.currentTimeMillis()
+        val uuid = e.uuid.ifEmpty { UUID.randomUUID().toString() }
+        val v = ContentValues().apply {
+            put("uuid", uuid); put("amount", e.amount); put("category", e.category); put("wallet_id", e.walletId)
+            put("note", e.note.trim()); put("ts", e.ts); put("source", e.source); put("kind", e.kind)
+            put("updated_at", now); put("synced", 0)
+            put("receipt", e.receipt); put("trip", e.trip.trim()); put("to_wallet_id", if (e.kind == Kind.TRANSFER) e.toWalletId else 0)
+        }
+        val id = if (e.id > 0 && sql.update("expenses", v, "id=?", arrayOf(e.id.toString())) > 0) e.id
+        else {
+            // new entry, or Undo of a delete (re-inserted with its original id so links stay valid)
+            if (e.id > 0) v.put("id", e.id)
+            v.put("created_at", if (e.createdAt > 0) e.createdAt else now)
+            sql.insertWithOnConflict("expenses", null, v, SQLiteDatabase.CONFLICT_REPLACE)
+        }
+        sql.delete("sheet_deletes", "uuid=?", arrayOf(uuid))
+        bump(sheets = true)
+        val saved = e.copy(id = id, uuid = uuid, updatedAt = now, synced = false)
+        if (e.id <= 0 && e.kind == Kind.EXPENSE) onSaved?.invoke(saved)
+        return saved
+    }
+
+    fun get(id: Long): Expense? = sql.rawQuery("SELECT $EXP_COLS FROM expenses WHERE id=?", arrayOf(id.toString())).all { expense() }.firstOrNull()
+
+    /** Deletes and returns the entry so the UI can offer Undo (which calls [restore]). */
+    fun delete(e: Expense): Expense {
+        sql.delete("expenses", "id=?", arrayOf(e.id.toString()))
+        lastDeletedSplits = if (e.uuid.isNotEmpty()) splitsFor(e.uuid) else emptyList()
+        if (e.uuid.isNotEmpty()) sql.delete("splits", "expense_uuid=?", arrayOf(e.uuid))
+        if (e.uuid.isNotEmpty()) sql.insertWithOnConflict("sheet_deletes", null, ContentValues().apply { put("uuid", e.uuid) }, SQLiteDatabase.CONFLICT_IGNORE)
+        bump(sheets = true)
+        return e
+    }
+
+    private var lastDeletedSplits: List<Split> = emptyList()
+
+    fun restore(e: Expense) {
+        save(e)
+        lastDeletedSplits.filter { it.expenseUuid == e.uuid }.forEach { addSplit(it) }
+    }
+
+    // ---------------- trips ----------------
+    fun trips(): List<Pair<String, Long>> = sql.rawQuery(
+        "SELECT trip, SUM(CASE WHEN kind='EXPENSE' THEN amount ELSE 0 END), MAX(ts) m FROM expenses WHERE trip<>'' GROUP BY trip ORDER BY m DESC", null
+    ).all { getString(0) to getLong(1) }
+
+    // ---------------- splits ----------------
+    fun splitsFor(uuid: String): List<Split> = sql.rawQuery("SELECT id,expense_uuid,person,amount,settled,ts,note FROM splits WHERE expense_uuid=?", arrayOf(uuid))
+        .all { Split(getLong(0), getString(1), getString(2), getLong(3), getInt(4) == 1, getLong(5), getString(6)) }
+
+    fun splits(includeSettled: Boolean = false): List<Split> =
+        sql.rawQuery("SELECT id,expense_uuid,person,amount,settled,ts,note FROM splits ${if (includeSettled) "" else "WHERE settled=0"} ORDER BY ts DESC", null)
+            .all { Split(getLong(0), getString(1), getString(2), getLong(3), getInt(4) == 1, getLong(5), getString(6)) }
+
+    /** What each friend owes you (unsettled), biggest first. */
+    fun owedByPerson(): List<Pair<String, Long>> = sql.rawQuery(
+        "SELECT person, SUM(amount) s FROM splits WHERE settled=0 GROUP BY LOWER(person) ORDER BY s DESC", null
+    ).all { getString(0) to getLong(1) }
+
+    fun people(): List<String> = sql.rawQuery("SELECT person, MAX(ts) m FROM splits GROUP BY LOWER(person) ORDER BY m DESC LIMIT 30", null).all { getString(0) }
+
+    fun addSplit(s: Split) {
+        sql.insert("splits", null, ContentValues().apply {
+            put("expense_uuid", s.expenseUuid); put("person", s.person.trim()); put("amount", s.amount)
+            put("settled", if (s.settled) 1 else 0); put("ts", if (s.ts > 0) s.ts else System.currentTimeMillis()); put("note", s.note)
+        }); bump()
+    }
+
+    /** Replaces the friends' shares of one expense. */
+    fun setSplits(uuid: String, shares: List<Pair<String, Long>>, note: String, ts: Long) {
+        sql.beginTransaction()
+        try {
+            sql.delete("splits", "expense_uuid=? AND settled=0", arrayOf(uuid))
+            shares.filter { it.first.isNotBlank() && it.second > 0 }.forEach { (p, a) ->
+                sql.insert("splits", null, ContentValues().apply { put("expense_uuid", uuid); put("person", p.trim()); put("amount", a); put("ts", ts); put("note", note) })
+            }
+            sql.setTransactionSuccessful()
+        } finally { sql.endTransaction() }
+        bump()
+    }
+
+    fun settlePerson(person: String) { sql.execSQL("UPDATE splits SET settled=1 WHERE settled=0 AND LOWER(person)=LOWER(?)", arrayOf(person)); bump() }
+
+    // ---------------- reminders ----------------
+    fun reminders(): List<Reminder> = sql.rawQuery("SELECT id,name,amount,category,wallet_id,day,last_paid,active FROM reminders ORDER BY day, name", null)
+        .all { Reminder(getLong(0), getString(1), getLong(2), getString(3), getLong(4), getInt(5), getString(6), getInt(7) == 1) }
+
+    fun saveReminder(r: Reminder): Long {
+        val v = ContentValues().apply {
+            put("name", r.name.trim()); put("amount", r.amount); put("category", r.category); put("wallet_id", r.walletId)
+            put("day", r.day.coerceIn(1, 31)); put("last_paid", r.lastPaid); put("active", if (r.active) 1 else 0)
+        }
+        val id = if (r.id > 0) { sql.update("reminders", v, "id=?", arrayOf(r.id.toString())); r.id } else { v.put("created_at", System.currentTimeMillis()); sql.insert("reminders", null, v) }
+        bump(); return id
+    }
+
+    fun deleteReminder(id: Long) { sql.delete("reminders", "id=?", arrayOf(id.toString())); bump() }
+
+    fun reminder(id: Long): Reminder? = reminders().firstOrNull { it.id == id }
+
+    /** Logs the bill as an expense (once per month) and marks it paid. Returns null if already paid this month. */
+    fun payReminder(r: Reminder, ym: String = java.time.YearMonth.now(Periods.zone).toString()): Expense? {
+        val fresh = reminder(r.id) ?: return null
+        if (fresh.lastPaid == ym) return null
+        val e = save(Expense(amount = fresh.amount, category = fresh.category, walletId = if (fresh.walletId > 0) fresh.walletId else defaultWalletId(),
+            note = fresh.name, ts = System.currentTimeMillis(), source = Source.REMINDER))
+        saveReminder(fresh.copy(lastPaid = ym))
+        return e
+    }
+
+    /** Average expense in a category over the last 90 days (for "unusual spend" alerts). */
+    fun categoryAverage(category: String, before: Long): Pair<Long, Int> = sql.rawQuery(
+        "SELECT IFNULL(AVG(amount),0), COUNT(*) FROM expenses WHERE kind='EXPENSE' AND category=? AND ts<? AND ts>=?",
+        arrayOf(category, before.toString(), (before - 90L * 86_400_000).toString())
+    ).use { it.moveToFirst(); it.getDouble(0).toLong() to it.getInt(1) }
+
+    fun allExpenses(): List<Expense> = sql.rawQuery("SELECT $EXP_COLS FROM expenses ORDER BY ts", null).all { expense() }
+
+    // ---------------- budgets ----------------
+    /** "" = overall monthly budget; other keys = category budgets. Paise. */
+    fun budgets(): Map<String, Long> = sql.rawQuery("SELECT category, amount FROM budgets", null).all { getString(0) to getLong(1) }.toMap()
+
+    fun setBudget(category: String, amount: Long?) {
+        if (amount == null || amount <= 0) sql.delete("budgets", "category=?", arrayOf(category))
+        else sql.insertWithOnConflict("budgets", null, ContentValues().apply { put("category", category); put("amount", amount) }, SQLiteDatabase.CONFLICT_REPLACE)
+        bump()
+    }
+
+    // ---------------- detected payments ----------------
+    fun detected(status: String = DetectedStatus.NEW): List<Detected> =
+        sql.rawQuery("SELECT id,amount,merchant,category,bank,last4,is_credit,source,ts,status,is_atm FROM detected WHERE status=? ORDER BY ts DESC", arrayOf(status))
+            .all { Detected(getLong(0), getLong(1), getString(2), getString(3), getString(4), getString(5), getInt(6) == 1, getString(7), getLong(8), getString(9), getInt(10) == 1) }
+
+    /**
+     * Stores a detected payment unless the same amount was already seen within 10 minutes
+     * (the same payment usually arrives as both a bank SMS and a UPI-app notification).
+     * Returns the stored row, or null for a duplicate.
+     */
+    fun addDetected(p: DetectedPayment, source: String, ts: Long = System.currentTimeMillis()): Detected? {
+        val window = 10 * 60_000L
+        val dup = sql.rawQuery("SELECT COUNT(*) FROM detected WHERE amount=? AND is_credit=? AND ts BETWEEN ? AND ?",
+            arrayOf(p.amountPaise.toString(), (if (p.isCredit) 1 else 0).toString(), (ts - window).toString(), (ts + window).toString()))
+            .use { it.moveToFirst(); it.getInt(0) } > 0
+        if (dup) return null
+        val v = ContentValues().apply {
+            put("amount", p.amountPaise); put("merchant", p.merchant); put("category", p.category); put("bank", p.bank); put("last4", p.accountLast4)
+            put("is_credit", if (p.isCredit) 1 else 0); put("source", source); put("ts", ts); put("is_atm", if (p.isAtm) 1 else 0)
+            put("fingerprint", "${p.amountPaise}:${p.isCredit}:${ts / window}:${p.merchant.lowercase()}")
+        }
+        val id = sql.insertWithOnConflict("detected", null, v, SQLiteDatabase.CONFLICT_IGNORE)
+        if (id <= 0) return null
+        bump()
+        return Detected(id, p.amountPaise, p.merchant, p.category, p.bank, p.accountLast4, p.isCredit, source, ts, isAtm = p.isAtm)
+    }
+
+    fun detectedById(id: Long): Detected? = sql.rawQuery("SELECT id,amount,merchant,category,bank,last4,is_credit,source,ts,status,is_atm FROM detected WHERE id=?", arrayOf(id.toString()))
+        .all { Detected(getLong(0), getLong(1), getString(2), getString(3), getString(4), getString(5), getInt(6) == 1, getString(7), getLong(8), getString(9), getInt(10) == 1) }.firstOrNull()
+
+    /** Turns a detected payment into a ledger entry (expense, or income for credits). */
+    /** Payments from bank SMS / UPI apps go to the first non-cash wallet (UPI, bank or card), else the default. */
+    fun accountWalletId(): Long = wallets().firstOrNull { it.type != WalletType.CASH }?.id ?: defaultWalletId()
+
+    fun acceptDetected(d: Detected, walletId: Long = accountWalletId(), category: String? = null): Expense {
+        val cash = wallets().firstOrNull { it.type == WalletType.CASH }?.id
+        val e = if (d.isAtm && cash != null && cash != walletId)
+            save(Expense(amount = d.amount, category = "TRANSFER", walletId = walletId, toWalletId = cash, note = "ATM withdrawal", ts = d.ts, source = d.source, kind = Kind.TRANSFER))
+        else save(Expense(amount = d.amount, category = category ?: d.category ?: "OTHER", walletId = walletId,
+            note = d.merchant, ts = d.ts, source = d.source, kind = if (d.isCredit) Kind.INCOME else Kind.EXPENSE))
+        setDetectedStatus(d.id, DetectedStatus.ADDED)
+        return e
+    }
+
+    fun setDetectedStatus(id: Long, status: String) {
+        sql.execSQL("UPDATE detected SET status=? WHERE id=?", arrayOf<Any>(status, id)); bump()
+    }
+
+    // ---------------- Google Sheets bookkeeping ----------------
+    fun unsynced(limit: Int = 50): List<Expense> = sql.rawQuery("SELECT $EXP_COLS FROM expenses WHERE synced=0 ORDER BY updated_at LIMIT $limit", null).all { expense() }
+    fun pendingDeletes(): List<String> = sql.rawQuery("SELECT uuid FROM sheet_deletes", null).all { getString(0) }
+    fun markSynced(uuid: String, updatedAt: Long) {
+        sql.execSQL("UPDATE expenses SET synced=1 WHERE uuid=? AND updated_at=?", arrayOf<Any>(uuid, updatedAt)); bump()
+    }
+    fun deleteSynced(uuid: String) { sql.delete("sheet_deletes", "uuid=?", arrayOf(uuid)) }
+    fun unsyncedCount(): Int = sql.rawQuery("SELECT (SELECT COUNT(*) FROM expenses WHERE synced=0)+(SELECT COUNT(*) FROM sheet_deletes)", null).use { it.moveToFirst(); it.getInt(0) }
+
+    fun near(a: Long, b: Long, ms: Long) = abs(a - b) <= ms
+
+    fun categoryLabel(key: String, map: Map<String, Category>): String = map[key]?.label ?: Categories.builtIn(key)?.label ?: key
+}

@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Rattle</string>
+    <string name="quick_entry">Quick entry</string>
+    <string name="tile_label">Add expense</string>
+    <string name="shortcut_add">Add expense</string>
+    <string name="shortcut_ledger">Ledger</string>
+    <string name="shortcut_voice">Voice add</string>
+    <string name="shortcut_scan">Scan receipt</string>
+    <string name="widget_desc">Today and month totals with an Add button</string>
+    <string name="share_label">Add to Rattle</string>
+</resources>
