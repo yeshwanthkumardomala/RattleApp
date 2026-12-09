@@ -15,7 +15,7 @@ DEX = os.path.join(W, r"ext\out\dex\classes.dex")
 EXTRA = os.path.join(W, "ext", "res_add")
 flavor = sys.argv[1]
 BASE = flavor == "base"
-VERSION_CODE, VERSION_NAME = (10, "2.6.2") if BASE else (11, "2.7.0")
+VERSION_CODE, VERSION_NAME = (10, "2.6.2") if BASE else (12, "2.7.1")
 if BASE: DEX = os.path.join(W, r"ext_base\out\dex\classes.dex")
 keep_x86 = "--keep-x86" in sys.argv
 B = os.path.join(W, "build_" + flavor)
@@ -52,6 +52,19 @@ def replace_method_body(p, method_sig, body):
 
 shutil.rmtree(B, ignore_errors=True)
 shutil.copytree(SRC, B)
+# separate app id so v2.7 installs next to the old Rattle (different signing key); classes keep com.rattle.app.*
+NEW_PKG = "com.dyk.rattle" if flavor == "full" else None
+if NEW_PKG:
+    m = os.path.join(B, "AndroidManifest.xml"); t = open(m, encoding="utf-8").read()
+    assert 'android:name=".' not in t  # every component name is absolute, so only the app id changes
+    assert t.count('package="com.rattle.app"') == 1
+    t = t.replace('package="com.rattle.app"', 'package="%s"' % NEW_PKG)
+    for old in ("com.rattle.app.fileprovider", "com.rattle.app.androidx-startup", "com.rattle.app.mlkitinitprovider", "com.rattle.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"):
+        t = t.replace(old, NEW_PKG + old[len("com.rattle.app"):])
+    open(m, "w", encoding="utf-8", newline="\n").write(t)
+    for xf in os.listdir(os.path.join(B, "res", "xml")):
+        xp = os.path.join(B, "res", "xml", xf); t = open(xp, encoding="utf-8").read()
+        if 'targetPackage="com.rattle.app"' in t: open(xp, "w", encoding="utf-8", newline="\n").write(t.replace('targetPackage="com.rattle.app"', 'targetPackage="%s"' % NEW_PKG))
 # offline wake word: LiteRT runtime + openWakeWord models (full build only)
 if flavor == "full":
     if "--x86-32" in sys.argv: os.makedirs(os.path.join(B, "lib", "x86"), exist_ok=True)  # emulator test only (no OCR there)
@@ -273,6 +286,7 @@ else:
             <intent android:targetPackage="com.rattle.app" android:action="android.intent.action.VIEW" android:targetClass="com.rattle.ext.LinkActivity" android:data="rattle://%s" />
         </shortcut>
     ''' % (sid, sid, sid, host)
+    if NEW_PKG: extra_sc = extra_sc.replace('targetPackage="com.rattle.app"', 'targetPackage="%s"' % NEW_PKG)
     sub_once(shortcuts, "</shortcuts>", extra_sc + "</shortcuts>")
     st = os.path.join(B, "res", "values", "strings.xml")
     sub_once(st, "</resources>", '''    <string name="plus_scan">Scan receipt</string>

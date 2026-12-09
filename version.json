@@ -1,7 +1,7 @@
 {
-  "versionCode": 11,
-  "versionName": "2.7.0",
-  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v2.7.0/Rattle_v2.7.0_full.apk",
-  "sha256": "f062a303c547bac8f6f27a86674ea974e09df08de6f0fbf23efad4fbf7d1567c",
-  "releaseNotes": "Rattle v2.7: history & edit any month, monthly/year/trip PDFs, Excel/CSV, bill reminders, splits, income, receipts, encrypted backup with photos, shake for any phone, offline voice wake word, safer updates."
+  "versionCode": 12,
+  "versionName": "2.7.1",
+  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v2.7.1/Rattle_v2.7.1.apk",
+  "sha256": "adef6b64ed9acfd8519edcaa61fca56031e56b1fa4208f089f58f1ce2b5f0ef7",
+  "releaseNotes": "Rattle v2.7.1 installs as a separate app (com.dyk.rattle) next to the old Rattle, so no uninstall is needed. Includes everything in v2.7.0."
 }

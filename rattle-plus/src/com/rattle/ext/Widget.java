@@ -23,7 +23,7 @@ public class Widget extends AppWidgetProvider {
 
     static void update(Context c, AppWidgetManager m, int[] ids) {
         String pkg = c.getPackageName();
-        int layout = c.getResources().getIdentifier("plus_widget", "layout", pkg);
+        int layout = Ext.res(c, "plus_widget", "layout");
         if (layout == 0) return;
         Calendar k = Calendar.getInstance();
         long[] mr = Report.monthRange(k.get(Calendar.YEAR), k.get(Calendar.MONTH));
@@ -31,12 +31,12 @@ public class Widget extends AppWidgetProvider {
         double today = Db.sumBetween(c, dr[0], dr[1]), month = Db.sumBetween(c, mr[0], mr[1]), budget = Db.budgetFor(c, null);
         for (int id : ids) {
             RemoteViews v = new RemoteViews(pkg, layout);
-            v.setTextViewText(c.getResources().getIdentifier("pw_today", "id", pkg), "₹" + Base.money(today));
-            v.setTextViewText(c.getResources().getIdentifier("pw_month", "id", pkg), Str.t("month_total") + " ₹" + Base.money(month));
-            v.setTextViewText(c.getResources().getIdentifier("pw_budget", "id", pkg), budget > 0 ? Str.t("budget_left") + " ₹" + Base.money(budget - month) : "");
+            v.setTextViewText(Ext.res(c, "pw_today", "id"), "₹" + Base.money(today));
+            v.setTextViewText(Ext.res(c, "pw_month", "id"), Str.t("month_total") + " ₹" + Base.money(month));
+            v.setTextViewText(Ext.res(c, "pw_budget", "id"), budget > 0 ? Str.t("budget_left") + " ₹" + Base.money(budget - month) : "");
             Intent add = new Intent(Intent.ACTION_VIEW, Uri.parse("rattle://add")).setPackage(pkg);
-            v.setOnClickPendingIntent(c.getResources().getIdentifier("pw_add", "id", pkg), Ext.activityPi(c, 8101, add));
-            v.setOnClickPendingIntent(c.getResources().getIdentifier("pw_root", "id", pkg), Ext.activityPi(c, 8102, new Intent(c, HistoryActivity.class)));
+            v.setOnClickPendingIntent(Ext.res(c, "pw_add", "id"), Ext.activityPi(c, 8101, add));
+            v.setOnClickPendingIntent(Ext.res(c, "pw_root", "id"), Ext.activityPi(c, 8102, new Intent(c, HistoryActivity.class)));
             m.updateAppWidget(id, v);
         }
     }

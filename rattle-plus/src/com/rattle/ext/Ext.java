@@ -37,6 +37,12 @@ public final class Ext {
         } catch (Throwable t) { log(app, t); }
     }
 
+    /** Resource id by name; works when the app id was renamed (resources keep the original package). */
+    public static int res(Context c, String name, String type) {
+        int id = c.getResources().getIdentifier(name, type, c.getPackageName());
+        return id != 0 ? id : c.getResources().getIdentifier(name, type, "com.rattle.app");
+    }
+
     public static SharedPreferences prefs(Context c) { return c.getSharedPreferences("rattle_plus", Context.MODE_PRIVATE); }
 
     public static void dataChanged(Context c) {
@@ -114,7 +120,7 @@ public final class Ext {
     }
 
     public static int smallIcon(Context c) {
-        int id = c.getResources().getIdentifier("ic_quick_add_shortcut", "drawable", c.getPackageName());
+        int id = res(c, "ic_quick_add_shortcut", "drawable");
         return id != 0 ? id : android.R.drawable.ic_input_add;
     }
 }
