@@ -3,7 +3,7 @@ Build Rattle v2.7.0 from the decoded v2.6.0(+2.6.1 fixes) apktool project.
 usage: python -I integrate.py <full|play> [--keep-x86]
 Output: Rattle/output/Rattle_v2.7.0_<flavor>.apk (debug-signed, zipaligned)
 """
-import os, re, shutil, subprocess, sys, zipfile
+import json, os, re, shutil, subprocess, sys, zipfile
 
 R = r"C:\Users\sarik\Downloads\Rattle"
 W = os.path.join(R, "work")
@@ -329,8 +329,23 @@ with zipfile.ZipFile(final_unsigned, "w") as zout:
 zin.close()
 outdir = os.path.join(R, "output")
 os.makedirs(outdir, exist_ok=True)
-r = subprocess.run([JAVA, "-jar", SIGNER, "-a", final_unsigned, "-o", os.path.join(W, "signed_" + flavor), "--allowResign"], capture_output=True, text=True)
+# ---- update-safety: always the SAME key, so every new APK installs over the previous one ----
+KS = os.path.join(R, "keys", "rattle-dyk.keystore")
+PINNED_CERT = "1e08a903aef9c3a721510b64ec764d01d3d094eb954161b62544ea8f187b5953"
+assert os.path.exists(KS), "missing keys/rattle-dyk.keystore - never sign with another key (updates would fail to install)"
+if NEW_PKG:
+    try:
+        rel = json.load(open(os.path.join(R, "repo_v27", "version.json")))["versionCode"]
+        assert VERSION_CODE >= rel, "versionCode %d is lower than released %d - bump it or phones refuse the update" % (VERSION_CODE, rel)
+        if VERSION_CODE == rel: print("WARNING: versionCode %d equals the released build; bump it before publishing" % rel)
+    except FileNotFoundError:
+        pass
+for f in os.listdir(os.path.join(W, "signed_" + flavor)) if os.path.isdir(os.path.join(W, "signed_" + flavor)) else []:
+    os.remove(os.path.join(W, "signed_" + flavor, f))
+r = subprocess.run([JAVA, "-jar", SIGNER, "-a", final_unsigned, "-o", os.path.join(W, "signed_" + flavor), "--allowResign",
+                    "--ks", KS, "--ksAlias", "androiddebugkey", "--ksPass", "android", "--ksKeyPass", "android"], capture_output=True, text=True)
 print(r.stdout[-800:])
+assert PINNED_CERT in r.stdout.replace(":", "").lower(), "signing certificate changed - refusing (updates would not install over the old version)"
 signed = [f for f in os.listdir(os.path.join(W, "signed_" + flavor)) if f.endswith(".apk")][0]
 dst = os.path.join(outdir, "Rattle_v%s_%s%s.apk" % (VERSION_NAME, flavor, "_x86test" if keep_x86 else ""))
 shutil.copy(os.path.join(W, "signed_" + flavor, signed), dst)
