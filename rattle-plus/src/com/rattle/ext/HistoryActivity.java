@@ -58,15 +58,16 @@ public class HistoryActivity extends Base {
         List<Db.Expense> list = filter(Db.expenses(this, r[0], r[1]));
         List<Db.Income> inc = Db.incomes(this, r[0], r[1]);
 
-        double spent = 0; for (Db.Expense e : list) spent += e.amount;
+        double spent = Report.total(Report.spending(list)), atmSum = Report.total(Report.atm(list));
         double earned = 0; for (Db.Income i : inc) earned += i.amount;
         LinearLayout sum = card(root);
         sum.addView(text("Spent ₹" + money(spent) + "  ·  " + list.size() + " entries", 15, TEXT, true));
-        if (earned > 0) sum.addView(text(Str.t("income") + " ₹" + money(earned) + "  ·  " + Str.t("savings") + " ₹" + money(earned - spent), 14, ACCENT, false));
+        if (atmSum > 0) sum.addView(text("ATM → cash ₹" + money(atmSum) + " (not counted)", 13, SUB, false));
+        if (earned > 0) sum.addView(text(Str.t("income") + " ₹" + money(earned) + "  ·  " + Str.t("savings") + " " + rupees(earned - spent), 14, ACCENT, false));
         LinearLayout ex = row(sum);
         smallButton(ex, "PDF", v -> exportPdf());
-        smallButton(ex, "CSV", v -> bg(() -> Share.file(this, Exporter.csv(this, list), "text/csv"), null));
-        smallButton(ex, "Excel", v -> bg(() -> Share.file(this, Exporter.xlsx(this, list, inc), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), null));
+        smallButton(ex, "CSV", v -> bg(() -> Share.file(this, Exporter.csv(this, list, "History"), "text/csv"), null));
+        smallButton(ex, "Excel", v -> bg(() -> Share.file(this, Exporter.xlsx(this, list, inc, "History"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), null));
 
         List<Db.Expense> atm = Atm.candidates(list);
         if (!atm.isEmpty() && Db.cashWalletId(this) > 0) {
@@ -191,7 +192,7 @@ public class HistoryActivity extends Base {
         EditText split = inputIn(l, Str.t("split"), Splits.toText(e.split), false);
         if (e.receipt != null && new File(e.receipt).exists()) {
             ImageView iv = new ImageView(this);
-            Bitmap bm = BitmapFactory.decodeFile(e.receipt);
+            Bitmap bm = Receipts.preview(e.receipt, 900);
             iv.setImageBitmap(bm); iv.setAdjustViewBounds(true); iv.setMaxHeight(dp(220));
             iv.setOnClickListener(v -> Share.file(this, new File(e.receipt), "image/jpeg"));
             l.addView(iv);
@@ -199,20 +200,13 @@ public class HistoryActivity extends Base {
         android.widget.ScrollView sv = new android.widget.ScrollView(this); sv.addView(l);
         android.app.AlertDialog.Builder b = dialog(isNew ? "New expense" : "Edit expense").setView(sv)
                 .setPositiveButton(Str.t("save"), (d, x) -> {
-                    double a = num(amt, -1);
-                    if (a <= 0) { toast("Enter an amount"); return; }
-                    e.amount = a;
-                    String n = note.getText().toString().trim();
-                    if (e.merchant != null && !e.merchant.isEmpty()) e.merchant = n; else e.note = n;
-                    e.category = Cat.KEYS[cat.getSelectedItemPosition()];
-                    if (!ws.isEmpty()) e.walletId = ws.get(w.getSelectedItemPosition()).id;
-                    e.ts = ts[0];
-                    e.trip = trip.getText().toString().trim();
-                    e.split = Splits.fromText(split.getText().toString());
+                    if (!take(e, amt, note, cat, w, ws, ts[0], trip, split)) return;
                     bg(() -> { Db.upsertExpense(this, e); SheetsSync.push(this, e, false); }, this::rebuild);
                 })
                 .setNegativeButton(Str.t("cancel"), null)
                 .setNeutralButton("🧾 " + Str.t("receipt"), (d, x) -> {
+                    // keep what was typed: the receipt is attached after these fields are saved
+                    if (!take(e, amt, note, cat, w, ws, ts[0], trip, split)) return;
                     pendingReceipt = e;
                     startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), 501);
                 });
@@ -224,11 +218,27 @@ public class HistoryActivity extends Base {
             Uri u = data.getData();
             Db.Expense e = pendingReceipt;
             bg(() -> {
-                if (e.id == 0) { if (e.amount <= 0) return; Db.upsertExpense(this, e); }
+                Db.upsertExpense(this, e);
                 e.receipt = Receipts.save(this, u, e.uuid);
                 Db.saveMeta(this, e);
+                SheetsSync.push(this, e, false);
             }, this::rebuild);
         }
+    }
+
+    /** Copies the dialog fields into e. false (with a toast) if the amount is missing. */
+    private boolean take(Db.Expense e, EditText amt, EditText note, Spinner cat, Spinner w, List<Db.Wallet> ws, long ts, EditText trip, EditText split) {
+        double a = num(amt, -1);
+        if (a <= 0) { toast("Enter an amount"); return false; }
+        e.amount = a;
+        String n = note.getText().toString().trim();
+        if (e.merchant != null && !e.merchant.isEmpty()) e.merchant = n; else e.note = n;
+        e.category = Cat.KEYS[cat.getSelectedItemPosition()];
+        if (!ws.isEmpty()) e.walletId = ws.get(w.getSelectedItemPosition()).id;
+        e.ts = ts;
+        e.trip = trip.getText().toString().trim();
+        e.split = Splits.fromText(split.getText().toString());
+        return true;
     }
 
     void confirmDelete(Db.Expense e) {

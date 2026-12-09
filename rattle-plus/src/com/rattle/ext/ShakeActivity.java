@@ -130,4 +130,12 @@ public class ShakeActivity extends Base implements SensorEventListener {
     @Override public void onAccuracyChanged(Sensor s, int a) {}
     @Override protected void onPause() { super.onPause(); stopTest(); }
     @Override protected void onResume() { super.onResume(); if (!testing && meter != null) startTest(); }
+
+    @Override public void onRequestPermissionsResult(int req, String[] perms, int[] g) {
+        super.onRequestPermissionsResult(req, perms, g);
+        if (req == 77) {
+            if (g.length > 0 && g[0] == PackageManager.PERMISSION_GRANTED) GestureService.reconfigure(this);
+            else { Ext.prefs(this).edit().putBoolean("voice_on", false).apply(); toast("Microphone permission is needed for the wake word"); recreate(); }
+        }
+    }
 }

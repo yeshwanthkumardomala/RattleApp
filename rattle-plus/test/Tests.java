@@ -86,6 +86,13 @@ public class Tests {
         check("ATM detected", Atm.isAtm(atm));
         Db.Expense notAtm = new Db.Expense(); notAtm.merchant = "Batman toys";
         check("batman is not ATM", !Atm.isAtm(notAtm));
+        atm.amount = 4000; notAtm.amount = 250;
+        java.util.List<Db.Expense> mix = java.util.Arrays.asList(atm, notAtm);
+        check("ATM excluded from spending", Report.total(Report.spending(mix)) == 250 && Report.atm(mix).size() == 1);
+        check("nice step 2086", Report.niceStep(2086) == 1000);
+        check("nice step 1800", Report.niceStep(1800) == 500);
+        check("nice step 90", Report.niceStep(90) == 25);
+        check("nice step 0", Report.niceStep(0) == 1);
 
         // ---- splits ----
         String s = Splits.fromText("Ravi:200, Sita : 150.5, bad");

@@ -28,9 +28,11 @@ public final class Exporter {
         return "\"" + s.replace("\"", "\"\"") + "\"";
     }
 
-    public static File csv(Context c, List<Db.Expense> l) {
+    public static File csv(Context c, List<Db.Expense> l) { return csv(c, l, "Export"); }
+
+    public static File csv(Context c, List<Db.Expense> l, String name) {
         try {
-            File f = out(c, "Rattle_" + System.currentTimeMillis() + ".csv");
+            File f = out(c, "Rattle_" + name + ".csv");
             Writer w = new OutputStreamWriter(new FileOutputStream(f), "UTF-8");
             w.write('﻿');
             w.write("Date,Amount,Currency,Category,Wallet,Merchant,Note,Trip,Split,ID\n");
@@ -75,23 +77,27 @@ public final class Exporter {
         return b.append("</sheetData></worksheet>").toString();
     }
 
-    public static File xlsx(Context c, List<Db.Expense> l, List<Db.Income> inc) {
+    public static File xlsx(Context c, List<Db.Expense> l, List<Db.Income> inc) { return xlsx(c, l, inc, "Export"); }
+
+    public static File xlsx(Context c, List<Db.Expense> l, List<Db.Income> inc, String name) {
         try {
             java.util.ArrayList<Object[]> tx = new java.util.ArrayList<>();
             tx.add(new Object[]{"Date", "Amount (₹)", "Category", "Wallet", "Merchant / Note", "Trip", "Split", "ID"});
             for (Db.Expense e : l) tx.add(new Object[]{DF.format(e.ts), e.amount, Cat.label(e.category), e.walletName, e.label(), e.trip, Splits.toText(e.split), e.uuid});
             java.util.ArrayList<Object[]> sum = new java.util.ArrayList<>();
             sum.add(new Object[]{"Category", "Total (₹)", "Share %"});
-            double tot = Report.total(l);
-            for (Map.Entry<String, Double> e : Report.byCategory(l).entrySet()) sum.add(new Object[]{Cat.label(e.getKey()), round(e.getValue()), round(tot > 0 ? e.getValue() / tot * 100 : 0)});
+            List<Db.Expense> sp = Report.spending(l), atm = Report.atm(l);
+            double tot = Report.total(sp);
+            for (Map.Entry<String, Double> e : Report.byCategory(sp).entrySet()) sum.add(new Object[]{Cat.label(e.getKey()), round(e.getValue()), round(tot > 0 ? e.getValue() / tot * 100 : 0)});
             sum.add(new Object[]{"TOTAL", round(tot), 100});
+            if (!atm.isEmpty()) sum.add(new Object[]{"ATM withdrawals (not spending)", round(Report.total(atm)), ""});
             double earned = 0; for (Db.Income i : inc) earned += i.amount;
             if (earned > 0) { sum.add(new Object[]{"Income", round(earned), ""}); sum.add(new Object[]{"Net savings", round(earned - tot), ""}); }
             java.util.ArrayList<Object[]> inr = new java.util.ArrayList<>();
             inr.add(new Object[]{"Date", "Amount (₹)", "Source"});
             for (Db.Income i : inc) inr.add(new Object[]{DF.format(i.ts), i.amount, i.note});
 
-            File f = out(c, "Rattle_" + System.currentTimeMillis() + ".xlsx");
+            File f = out(c, "Rattle_" + name + ".xlsx");
             ZipOutputStream z = new ZipOutputStream(new FileOutputStream(f));
             put(z, "[Content_Types].xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/><Override PartName=\"/xl/worksheets/sheet2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/><Override PartName=\"/xl/worksheets/sheet3.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>");
             put(z, "_rels/.rels", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>");

@@ -56,7 +56,7 @@ public class Tick extends BroadcastReceiver {
             boolean match = due == day || (lastDay && due > day);
             if (!match || ym.equals(q.getString(3))) continue;
             long id = q.getLong(0);
-            Intent paid = new Intent(c, PaidReceiver.class).setAction("com.rattle.ext.PAID").putExtra("id", id);
+            Intent paid = new Intent(c, PaidReceiver.class).setAction("com.rattle.ext.PAID").putExtra("id", id).putExtra("ym", ym);
             PendingIntent pp = PendingIntent.getBroadcast(c, (int) (9000 + id), paid, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             Notification.Builder b = builder(c, Ext.CH_MAIN)
                     .setContentTitle(Str.f("due_tomorrow", q.getString(1), Base.money(q.getDouble(2))))
@@ -74,7 +74,7 @@ public class Tick extends BroadcastReceiver {
         Calendar k = Calendar.getInstance();
         long[] mr = Report.monthRange(k.get(Calendar.YEAR), k.get(Calendar.MONTH));
         String ym = k.get(Calendar.YEAR) + "-" + k.get(Calendar.MONTH);
-        List<Db.Expense> month = Db.expenses(c, mr[0], mr[1]);
+        List<Db.Expense> month = Report.spending(Db.expenses(c, mr[0], mr[1]));
         java.util.Map<String, Double> cats = Report.byCategory(month);
         List<String> keys = new ArrayList<>(); Collections.addAll(keys, Cat.KEYS); keys.add(null);
         for (String key : keys) {
@@ -91,7 +91,7 @@ public class Tick extends BroadcastReceiver {
         }
         // unusual: spend > 3x the median of the same category over the last 90 days
         long since = System.currentTimeMillis() - 90L * 24 * 3600 * 1000;
-        List<Db.Expense> hist = Db.expenses(c, since, Long.MAX_VALUE);
+        List<Db.Expense> hist = Report.spending(Db.expenses(c, since, Long.MAX_VALUE));
         long recent = System.currentTimeMillis() - 2L * 24 * 3600 * 1000;
         for (Db.Expense e : hist) {
             if (e.ts < recent || seen(c, "u|" + e.uuid)) continue;

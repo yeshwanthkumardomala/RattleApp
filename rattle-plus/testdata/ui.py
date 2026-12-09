@@ -2,7 +2,7 @@
 import os, re, subprocess, sys, time
 sys.stdout.reconfigure(encoding="utf-8")
 
-ADB = r"adb"
+ADB = r"C:\Users\sarik\Downloads\Rattle\tools\android-sdk\platform-tools\adb.exe"
 SER = os.environ.get("SER", "emulator-5554")
 
 

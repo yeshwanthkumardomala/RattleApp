@@ -180,9 +180,8 @@ public final class Db {
     }
 
     public static double sumBetween(Context c, long from, long to) {
-        SQLiteDatabase d = main(c); if (d == null) return 0;
-        Cursor q = d.rawQuery("SELECT COALESCE(SUM(amount),0) FROM expenses WHERE timestamp>=? AND timestamp<?", new String[]{"" + from, "" + to});
-        double v = q.moveToFirst() ? q.getDouble(0) : 0; q.close(); return v;
+        if (main(c) == null) return 0;
+        return Report.total(Report.spending(expenses(c, from, to))); // ATM withdrawals are not spending
     }
 
     // ---------- income ----------

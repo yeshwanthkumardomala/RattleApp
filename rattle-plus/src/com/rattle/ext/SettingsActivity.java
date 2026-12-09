@@ -33,6 +33,11 @@ public class SettingsActivity extends Base {
         CheckBox c = new CheckBox(this);
         c.setText(label); c.setTextColor(TEXT); c.setChecked(Ext.prefs(this).getBoolean(key, def));
         c.setOnCheckedChangeListener((b, on) -> {
+            if ("lock".equals(key) && on && !deviceSecure(this)) {
+                b.setChecked(false);
+                toast("Set a screen lock (PIN / pattern / fingerprint) in phone Settings first");
+                return;
+            }
             Ext.prefs(this).edit().putBoolean(key, on).apply();
             if (rebuildTheme) recreate();
         });

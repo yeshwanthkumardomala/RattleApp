@@ -24,8 +24,8 @@ public class ReportsActivity extends Base {
             LinearLayout r = row(root);
             r.addView(text(Report.monthName(yy, mm), 15, TEXT, false), new LinearLayout.LayoutParams(0, -2, 1.4f));
             smallButton(r, "PDF", v -> make(() -> Pdf.month(this, yy, mm), "application/pdf"));
-            smallButton(r, "Excel", v -> make(() -> { long[] rr = Report.monthRange(yy, mm); return Exporter.xlsx(this, Db.expenses(this, rr[0], rr[1]), Db.incomes(this, rr[0], rr[1])); }, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
-            smallButton(r, "CSV", v -> make(() -> { long[] rr = Report.monthRange(yy, mm); return Exporter.csv(this, Db.expenses(this, rr[0], rr[1])); }, "text/csv"));
+            smallButton(r, "Excel", v -> make(() -> { long[] rr = Report.monthRange(yy, mm); return Exporter.xlsx(this, Db.expenses(this, rr[0], rr[1]), Db.incomes(this, rr[0], rr[1]), ym(yy, mm)); }, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+            smallButton(r, "CSV", v -> make(() -> { long[] rr = Report.monthRange(yy, mm); return Exporter.csv(this, Db.expenses(this, rr[0], rr[1]), ym(yy, mm)); }, "text/csv"));
         }
         label(root, Str.t("pdf_year"));
         LinearLayout yr = row(root);
@@ -39,8 +39,8 @@ public class ReportsActivity extends Base {
         }
         label(root, "Everything (all time)");
         LinearLayout all = row(root);
-        smallButton(all, "Excel", v -> make(() -> Exporter.xlsx(this, Db.allExpenses(this), Db.incomes(this, 0, Long.MAX_VALUE)), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
-        smallButton(all, "CSV", v -> make(() -> Exporter.csv(this, Db.allExpenses(this)), "text/csv"));
+        smallButton(all, "Excel", v -> make(() -> Exporter.xlsx(this, Db.allExpenses(this), Db.incomes(this, 0, Long.MAX_VALUE), "All"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+        smallButton(all, "CSV", v -> make(() -> Exporter.csv(this, Db.allExpenses(this), "All"), "text/csv"));
     }
 
     interface Maker { File make(); }
@@ -49,4 +49,5 @@ public class ReportsActivity extends Base {
         toast("Creating…");
         bg(() -> Share.file(this, m.make(), mime), null);
     }
+    static String ym(int y, int m) { return y + "-" + String.format(java.util.Locale.US, "%02d", m + 1); }
 }

@@ -24,6 +24,11 @@ public class LinkActivity extends Activity {
                 case "history": startActivity(new Intent(this, HistoryActivity.class)); break;
                 case "report": startActivity(new Intent(this, ReportsActivity.class)); break;
                 case "hub": startActivity(new Intent(this, HubActivity.class)); break;
+                case "waketest": { // self-test: scores files/waketest.wav (a file only the app itself can hold)
+                    java.io.File f = new java.io.File(getFilesDir(), "waketest.wav");
+                    if (f.exists()) new Thread(() -> { try { android.util.Log.i("RattleWake", "score=" + OwwWakeWord.scoreWav(this, f)); } catch (Throwable t) { android.util.Log.i("RattleWake", "error " + t); Ext.log(this, t); } }).start();
+                    break;
+                }
                 case "scan": startActivity(new Intent(this, CaptureActivity.class).setAction("com.rattle.ext.SCAN")); break;
                 case "voice":
                     try {

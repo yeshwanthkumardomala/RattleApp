@@ -98,6 +98,8 @@ public class CaptureActivity extends Base {
     void afterOcr(ParsedReceipt r) {
         if (ocrDone) return;
         ocrDone = true;
+        // diagnostics only (no receipt text in logs): did OCR read anything?
+        android.util.Log.i("RattleOCR", r == null ? "no result" : "chars=" + (r.getRawText() == null ? 0 : r.getRawText().length()) + " amount=" + (r.getAmount() != null));
         Db.Expense e = new Db.Expense();
         if (r != null) {
             if (r.getAmount() != null) e.amount = r.getAmount();

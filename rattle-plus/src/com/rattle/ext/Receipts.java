@@ -10,6 +10,15 @@ import java.io.InputStream;
 
 /** Receipt photos stored privately in files/receipts, downscaled to save space. */
 public final class Receipts {
+    /** Downsampled image no larger than ~maxPx on its long side. */
+    public static Bitmap preview(String path, int maxPx) {
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options(); o.inJustDecodeBounds = true; BitmapFactory.decodeFile(path, o);
+            int s = 1; while (Math.max(o.outWidth, o.outHeight) / s > maxPx) s *= 2;
+            BitmapFactory.Options o2 = new BitmapFactory.Options(); o2.inSampleSize = s; return BitmapFactory.decodeFile(path, o2);
+        } catch (Throwable t) { return null; }
+    }
+
     public static String save(Context c, Uri src, String uuid) {
         try {
             BitmapFactory.Options o = new BitmapFactory.Options(); o.inJustDecodeBounds = true;

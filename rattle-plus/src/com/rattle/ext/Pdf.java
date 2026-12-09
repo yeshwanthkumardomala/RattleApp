@@ -63,8 +63,10 @@ public final class Pdf {
         cv.drawText(s, x, y, p);
     }
 
-    void heading(String s) {
-        need(40); y += 22;
+    void heading(String s) { heading(s, 60); }
+
+    void heading(String s, float follow) {
+        need(42 + follow); y += 22;
         text(s, 14, accent, true, M);
         y += 8;
         p.setColor(accent); p.setStrokeWidth(1);
@@ -130,12 +132,13 @@ public final class Pdf {
         need(170);
         float top = y, h = 130, left = M + 34, right = W - M;
         double max = 0; for (double d : v) max = Math.max(max, d);
-        if (max <= 0) max = 1;
+        double step = Report.niceStep(max); int steps = Math.max(1, (int) Math.ceil(max / step - 1e-9));
+        max = step * steps;
         p.setColor(sub); p.setStrokeWidth(0.5f);
-        for (int g = 0; g <= 4; g++) {
-            float gy = top + h - h * g / 4f;
+        for (int g = 0; g <= steps; g++) {
+            float gy = top + h - h * g / (float) steps;
             cv.drawLine(left, gy, right, gy, p);
-            y = gy + 3; text(Base.money(max * g / 4), 7, sub, false, M);
+            y = gy + 3; text(Base.money(step * g), 7, sub, false, M);
         }
         float bw = (right - left) / v.length;
         for (int i = 0; i < v.length; i++) {
@@ -225,7 +228,7 @@ public final class Pdf {
     public static File month(Context c, int yr, int mo) {
         try {
             long[] r = Report.monthRange(yr, mo);
-            List<Db.Expense> l = Db.expenses(c, r[0], r[1]);
+            List<Db.Expense> raw = Db.expenses(c, r[0], r[1]), l = Report.spending(raw), atm = Report.atm(raw);
             List<Db.Income> inc = Db.incomes(c, r[0], r[1]);
             double spent = Report.total(l), earned = 0; for (Db.Income i : inc) earned += i.amount;
             double budget = Db.budgetFor(c, null);
@@ -234,9 +237,9 @@ public final class Pdf {
             d.header(Str.t("pdf_month") + " — " + mn, l.size() + " " + Str.t("transactions").toLowerCase() + " · private report, generated on-device");
             List<String[]> k = new ArrayList<>();
             k.add(new String[]{Str.t("month_total"), "₹" + Base.money(spent)});
-            if (earned > 0) { k.add(new String[]{Str.t("income"), "₹" + Base.money(earned)}); k.add(new String[]{Str.t("savings"), "₹" + Base.money(earned - spent)}); }
-            if (budget > 0) k.add(new String[]{Str.t("budget_left"), "₹" + Base.money(budget - spent)});
-            k.add(new String[]{"Avg / day", "₹" + Base.money(spent / Report.daysIn(yr, mo))});
+            if (earned > 0) { k.add(new String[]{Str.t("income"), Base.rupees(earned)}); k.add(new String[]{Str.t("savings"), Base.rupees(earned - spent)}); }
+            if (budget > 0) k.add(new String[]{Str.t("budget_left"), Base.rupees(budget - spent)});
+            k.add(new String[]{"Avg / day", Base.rupees(Math.round(spent / Report.daysIn(yr, mo)))});
             d.kpis(k.toArray(new String[0][]));
             d.heading(Str.t("by_category")); d.donut(Report.byCategory(l), true);
             double[] days = Report.byDay(l, yr, mo);
@@ -253,9 +256,10 @@ public final class Pdf {
                 for (String key : lim.keySet()) withLim.put(key, cat.get(key));
                 d.hbars(withLim, lim, true);
             }
-            d.heading(Str.t("top_merchants")); d.hbars(head(Report.byMerchant(l), 8), null, false);
-            d.newPage();
-            d.heading(Str.t("transactions")); d.table(l, true);
+            Map<String, Double> tm = head(Report.byMerchant(l), 8);
+            d.heading(Str.t("top_merchants"), Math.min(tm.size(), 4) * 20); d.hbars(tm, null, false);
+            d.heading(Str.t("transactions"), 80); d.table(l, true);
+            if (!atm.isEmpty()) { d.heading(Str.t("atm_section") + " — ₹" + Base.money(Report.total(atm)), 40); d.table(atm, false); }
             return d.save(c, "Rattle_" + yr + "-" + String.format(Locale.US, "%02d", mo + 1) + ".pdf");
         } catch (Exception e) { Ext.log(c, e); throw new RuntimeException(e); }
     }
@@ -263,17 +267,22 @@ public final class Pdf {
     public static File year(Context c, int yr) {
         try {
             long[] r = Report.yearRange(yr);
-            List<Db.Expense> l = Db.expenses(c, r[0], r[1]);
+            List<Db.Expense> l = Report.spending(Db.expenses(c, r[0], r[1]));
             List<Db.Income> inc = Db.incomes(c, r[0], r[1]);
             double spent = Report.total(l), earned = 0; for (Db.Income i : inc) earned += i.amount;
             Pdf d = new Pdf(c, "Rattle · " + yr);
             d.header(Str.t("pdf_year") + " — " + yr, l.size() + " " + Str.t("transactions").toLowerCase());
-            d.kpis(new String[][]{{"Spent " + yr, "₹" + Base.money(spent)}, {Str.t("income"), "₹" + Base.money(earned)}, {Str.t("savings"), "₹" + Base.money(earned - spent)}, {"Avg / month", "₹" + Base.money(spent / 12)}});
+            double[] months = Report.byMonth(l, yr); int active = 0; for (double v : months) if (v > 0) active++;
+            List<String[]> k = new ArrayList<>();
+            k.add(new String[]{"Spent " + yr, Base.rupees(spent)});
+            if (earned > 0) { k.add(new String[]{Str.t("income"), Base.rupees(earned)}); k.add(new String[]{Str.t("savings"), Base.rupees(earned - spent)}); }
+            k.add(new String[]{"Avg / month", Base.rupees(Math.round(spent / Math.max(1, active)))});
+            d.kpis(k.toArray(new String[0][]));
             String[] ml = new java.text.DateFormatSymbols(Locale.getDefault()).getShortMonths();
-            d.heading(Str.t("trend")); d.bars(Report.byMonth(l, yr), java.util.Arrays.copyOf(ml, 12), 1);
+            d.heading(Str.t("trend")); d.bars(months, java.util.Arrays.copyOf(ml, 12), 1);
             d.heading(Str.t("by_category")); d.donut(Report.byCategory(l), true);
-            d.heading(Str.t("top_merchants")); d.hbars(head(Report.byMerchant(l), 10), null, false);
-            d.heading(Str.t("biggest")); d.table(Report.biggest(l, 15), false);
+            d.heading(Str.t("top_merchants"), 80); d.hbars(head(Report.byMerchant(l), 10), null, false);
+            d.heading(Str.t("biggest"), 80); d.table(Report.biggest(l, 15), false);
             return d.save(c, "Rattle_Year_" + yr + ".pdf");
         } catch (Exception e) { Ext.log(c, e); throw new RuntimeException(e); }
     }
@@ -281,7 +290,7 @@ public final class Pdf {
     public static File trip(Context c, String tag) {
         try {
             List<Db.Expense> l = new ArrayList<>();
-            for (Db.Expense e : Db.allExpenses(c)) if (tag.equalsIgnoreCase(e.trip)) l.add(e);
+            for (Db.Expense e : Report.spending(Db.allExpenses(c))) if (tag.equalsIgnoreCase(e.trip)) l.add(e);
             Pdf d = new Pdf(c, "Rattle · #" + tag);
             d.header(Str.t("pdf_trip") + " — #" + tag, l.size() + " " + Str.t("transactions").toLowerCase());
             d.kpis(new String[][]{{"Total", "₹" + Base.money(Report.total(l))}, {"Entries", "" + l.size()}});

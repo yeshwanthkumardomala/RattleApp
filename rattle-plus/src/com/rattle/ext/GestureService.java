@@ -83,6 +83,8 @@ public class GestureService extends Service implements SensorEventListener {
         if (p.getBoolean("voice_on", false) && wake == null) {
             wake = WakeWord.create(this, this::onWake);
             if (wake != null) { goForeground(true); wake.resume(); }
+        } else if (p.getBoolean("voice_on", false) && wake != null) {
+            wake.resume(); // e.g. mic permission was just granted: retry listening
         } else if (!p.getBoolean("voice_on", false) && wake != null) { wake.stop(); wake = null; goForeground(false); }
     }
 

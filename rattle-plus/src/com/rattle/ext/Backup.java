@@ -19,14 +19,27 @@ import org.json.JSONObject;
 /** Password-encrypted backups (.rattle) + weekly auto-backup into a user-chosen folder (keeps last 4). */
 public final class Backup {
     public static byte[] create(Context c, char[] pw) throws Exception {
-        byte[] json = Snapshot.build(c).toString().getBytes("UTF-8");
+        JSONObject snap = Snapshot.build(c);
+        // receipt photos travel inside the (encrypted) backup so a new phone gets them too
+        JSONObject rec = new JSONObject();
+        for (Db.Expense e : Db.allExpenses(c)) {
+            if (e.receipt == null || e.uuid == null) continue;
+            java.io.File f = new java.io.File(e.receipt);
+            if (!f.exists() || f.length() > 3_000_000) continue;
+            java.io.FileInputStream in = new java.io.FileInputStream(f);
+            rec.put(e.uuid, android.util.Base64.encodeToString(readAll(in), android.util.Base64.NO_WRAP)); in.close();
+        }
+        snap.put("receipts", rec);
+        byte[] json = snap.toString().getBytes("UTF-8");
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         GZIPOutputStream z = new GZIPOutputStream(b); z.write(json); z.close();
         return Crypto.encrypt(b.toByteArray(), pw);
     }
 
     public static JSONObject open(byte[] blob, char[] pw) throws Exception {
-        byte[] gz = Crypto.decrypt(blob, pw);
+        byte[] gz;
+        try { gz = Crypto.decrypt(blob, pw); }
+        catch (java.security.GeneralSecurityException | IllegalArgumentException e) { throw new Exception("Wrong password, or this is not a Rattle backup file"); }
         GZIPInputStream in = new GZIPInputStream(new java.io.ByteArrayInputStream(gz));
         return new JSONObject(new String(readAll(in), "UTF-8"));
     }
@@ -45,7 +58,20 @@ public final class Backup {
     }
 
     public static int restore(Context c, Uri uri, char[] pw) throws Exception {
-        return Snapshot.merge(c, open(readAll(c.getContentResolver().openInputStream(uri)), pw));
+        JSONObject s = open(readAll(c.getContentResolver().openInputStream(uri)), pw);
+        int n = Snapshot.merge(c, s);
+        JSONObject rec = s.optJSONObject("receipts");
+        if (rec != null && rec.length() > 0) {
+            java.io.File dir = new java.io.File(c.getFilesDir(), "receipts"); dir.mkdirs();
+            for (Db.Expense e : Db.allExpenses(c)) {
+                if (e.uuid == null || !rec.has(e.uuid) || (e.receipt != null && new java.io.File(e.receipt).exists())) continue;
+                java.io.File f = new java.io.File(dir, e.uuid.replaceAll("[^A-Za-z0-9-]", "") + ".jpg");
+                java.io.FileOutputStream o = new java.io.FileOutputStream(f);
+                o.write(android.util.Base64.decode(rec.getString(e.uuid), android.util.Base64.NO_WRAP)); o.close();
+                e.receipt = f.getAbsolutePath(); Db.saveMeta(c, e);
+            }
+        }
+        return n;
     }
 
     public static String fileName() { return "Rattle_backup_" + new SimpleDateFormat("yyyy-MM-dd_HHmm", Locale.US).format(System.currentTimeMillis()) + ".rattle"; }

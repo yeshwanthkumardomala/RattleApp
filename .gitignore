@@ -56,3 +56,6 @@ google-services.json
 # OS specific files
 .DS_Store
 Thumbs.db
+
+# binary deps fetched by rattle-plus/fetch_deps.sh
+rattle-plus/libs/

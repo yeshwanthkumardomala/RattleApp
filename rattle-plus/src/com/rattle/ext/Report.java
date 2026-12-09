@@ -39,6 +39,22 @@ public final class Report {
         return k.getActualMaximum(Calendar.DAY_OF_MONTH);
     }
 
+    /** Real spending: ATM withdrawals are cash transfers, not spending. */
+    public static List<Db.Expense> spending(List<Db.Expense> l) {
+        List<Db.Expense> o = new ArrayList<>(); for (Db.Expense e : l) if (!Atm.isAtm(e)) o.add(e); return o;
+    }
+
+    public static List<Db.Expense> atm(List<Db.Expense> l) { return Atm.candidates(l); }
+
+    /** Round chart axis: 4 steps of 1/2/2.5/5 x 10^n that cover max. returns the step. */
+    public static double niceStep(double max) {
+        if (max <= 0) return 1;
+        double raw = max / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+        double n = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10;
+        double s = n * p;
+        return s < 1 ? 1 : s;
+    }
+
     public static double total(List<Db.Expense> l) { double s = 0; for (Db.Expense e : l) s += e.amount; return s; }
 
     /** category -> total, sorted desc. */

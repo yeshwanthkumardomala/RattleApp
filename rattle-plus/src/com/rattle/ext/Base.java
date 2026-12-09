@@ -76,14 +76,28 @@ public abstract class Base extends Activity {
     protected boolean needsLock() { return true; }
     protected abstract void build();
 
+    /** True if the phone has a PIN/pattern/password (needed for any lock to mean something). */
+    public static boolean deviceSecure(android.content.Context c) {
+        KeyguardManager km = (KeyguardManager) c.getSystemService(KEYGUARD_SERVICE);
+        return km != null && km.isDeviceSecure();
+    }
+
     private void authenticate() {
         Runnable ok = () -> { lastUnlock = System.currentTimeMillis(); unlocked = true; root.setVisibility(View.VISIBLE); build(); };
+        if (!deviceSecure(this)) {
+            // no screen lock on the phone: a Rattle+ lock can't work, and must never lock the user out of their own data
+            toast("Rattle+ lock is off until you set a screen lock (PIN / pattern / fingerprint) on this phone");
+            ok.run(); return;
+        }
         if (Build.VERSION.SDK_INT >= 30) {
             BiometricPrompt bp = new BiometricPrompt.Builder(this).setTitle("Rattle+")
                     .setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK | android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL).build();
             bp.authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
                 @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { ok.run(); }
-                @Override public void onAuthenticationError(int c, CharSequence s) { finish(); }
+                @Override public void onAuthenticationError(int c, CharSequence s) {
+                    // 1 HW_UNAVAILABLE, 11 NO_BIOMETRICS, 12 HW_NOT_PRESENT, 14 NO_DEVICE_CREDENTIAL: nothing to unlock with -> let the owner in
+                    if (c == 1 || c == 11 || c == 12 || c == 14) ok.run(); else finish(); // user cancelled / too many tries
+                }
             });
         } else {
             KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
@@ -202,6 +216,9 @@ public abstract class Base extends Activity {
             if (done != null) runOnUiThread(done);
         }).start();
     }
+
+    /** "₹1,234" / "-₹1,234" */
+    public static String rupees(double v) { return (v < 0 ? "-₹" : "₹") + money(Math.abs(v)); }
 
     public static String money(double v) {
         if (Math.abs(v - Math.rint(v)) < 0.005) return String.format(java.util.Locale.US, "%,.0f", v);
