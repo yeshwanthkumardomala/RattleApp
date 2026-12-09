@@ -53,6 +53,8 @@ public final class Str {
         p("budget_vs", "Budget vs actual", "बजट बनाम वास्तविक", "బడ్జెట్ vs వాస్తవం");
         p("transactions", "Transactions", "लेन-देन", "లావాదేవీలు");
         p("top_merchants", "Top merchants", "शीर्ष दुकानें", "టాప్ వ్యాపారులు");
+        p("add_expense", "Add expense", "खर्च जोड़ें", "ఖర్చు జోడించు");
+        p("more_edit", "More / Edit", "और / संपादित करें", "మరిన్ని / సవరించు");
         p("atm_section", "ATM withdrawals (moved to cash, not counted as spending)", "एटीएम निकासी (नकद में, खर्च में नहीं गिनी गई)", "ఏటీఎం విత్‌డ్రాలు (నగదుకు, ఖర్చులో లెక్కించలేదు)");
         p("biggest", "Biggest expenses", "सबसे बड़े खर्च", "అతిపెద్ద ఖర్చులు");
         p("trend", "12-month trend", "12 महीने का रुझान", "12 నెలల ధోరణి");

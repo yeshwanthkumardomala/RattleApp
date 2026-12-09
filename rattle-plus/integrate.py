@@ -15,7 +15,7 @@ DEX = os.path.join(W, r"ext\out\dex\classes.dex")
 EXTRA = os.path.join(W, "ext", "res_add")
 flavor = sys.argv[1]
 BASE = flavor == "base"
-VERSION_CODE, VERSION_NAME = (10, "2.6.2") if BASE else (12, "2.7.1")
+VERSION_CODE, VERSION_NAME = (10, "2.6.2") if BASE else (13, "2.7.2")
 if BASE: DEX = os.path.join(W, r"ext_base\out\dex\classes.dex")
 keep_x86 = "--keep-x86" in sys.argv
 B = os.path.join(W, "build_" + flavor)
@@ -211,12 +211,8 @@ else:
     acts = ["HistoryActivity", "ReportsActivity", "RemindersActivity", "SplitsActivity", "BackupActivity", "SyncActivity",
             "ShakeActivity", "SetupActivity", "SettingsActivity", "LegacyActivity"]
     comp = []
-    comp.append('''        <activity android:exported="true" android:label="Rattle+" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:name="com.rattle.ext.HubActivity" %s android:taskAffinity="com.rattle.plus">
-                <intent-filter>
-                    <action android:name="android.intent.action.MAIN"/>
-                    <category android:name="android.intent.category.LAUNCHER"/>
-                </intent-filter>
-            </activity>''' % T)
+    # one app: Rattle+ has no launcher icon; it opens from the ⚡ button on the main screen (PlusButton), shortcuts and notifications
+    comp.append('''        <activity android:exported="false" android:label="Rattle+" android:name="com.rattle.ext.HubActivity" %s/>''' % T)
     for a in acts:
         comp.append('        <activity android:exported="false" android:name="com.rattle.ext.%s" %s/>' % (a, T))
     comp.append('''        <activity android:exported="true" android:label="Add to Rattle" android:name="com.rattle.ext.CaptureActivity" %s android:excludeFromRecents="true">
@@ -281,7 +277,7 @@ else:
     extra_sc = ""
     for sid, short, long_, host in [("plus_scan", "Scan receipt", "Scan a bill or screenshot", "scan"),
                                     ("plus_voice", "Voice add", "Say an expense", "voice"),
-                                    ("plus_report", "Reports", "Monthly PDF & Excel", "report")]:
+                                    ("plus_report", "Rattle+", "History, reports, reminders, backup", "hub")]:
         extra_sc += '''    <shortcut android:icon="@drawable/ic_quick_add_shortcut" android:enabled="true" android:shortcutId="%s" android:shortcutShortLabel="@string/%s" android:shortcutLongLabel="@string/%s_long">
             <intent android:targetPackage="com.rattle.app" android:action="android.intent.action.VIEW" android:targetClass="com.rattle.ext.LinkActivity" android:data="rattle://%s" />
         </shortcut>
@@ -293,8 +289,8 @@ else:
         <string name="plus_scan_long">Scan a bill or payment screenshot</string>
         <string name="plus_voice">Voice add</string>
         <string name="plus_voice_long">Say an expense</string>
-        <string name="plus_report">Reports</string>
-        <string name="plus_report_long">Monthly PDF &amp; Excel</string>
+        <string name="plus_report">Rattle+</string>
+        <string name="plus_report_long">History, reports, reminders, backup</string>
     </resources>''')
     for root_, _, files in os.walk(EXTRA):
         for f in files:

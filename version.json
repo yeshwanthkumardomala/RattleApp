@@ -1,7 +1,7 @@
 {
-  "versionCode": 12,
-  "versionName": "2.7.1",
-  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v2.7.1/Rattle_v2.7.1.apk",
-  "sha256": "adef6b64ed9acfd8519edcaa61fca56031e56b1fa4208f089f58f1ce2b5f0ef7",
-  "releaseNotes": "Rattle v2.7.1 installs as a separate app (com.dyk.rattle) next to the old Rattle, so no uninstall is needed. Includes everything in v2.7.0."
+  "versionCode": 13,
+  "versionName": "2.7.2",
+  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v2.7.2/Rattle_v2.7.2.apk",
+  "sha256": "0b39fe84827cc6d0ed2a183663cf6dc7878e2614a97af44b256d327c99d15bb0",
+  "releaseNotes": "One app: Rattle+ tools now open from the \u26a1 button on the main screen. Shake (or the wake word) opens a quick-add panel over any app: type the amount, pick a category, Save, or More / Edit for the full editor."
 }

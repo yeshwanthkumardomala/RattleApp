@@ -34,6 +34,7 @@ public final class Ext {
             scheduleDaily(app);
             cleanCache(app);
             if (p.getBoolean("shake_on", true) || p.getBoolean("voice_on", false)) GestureService.start(app);
+            app.registerActivityLifecycleCallbacks(new PlusButton());
         } catch (Throwable t) { log(app, t); }
     }
 

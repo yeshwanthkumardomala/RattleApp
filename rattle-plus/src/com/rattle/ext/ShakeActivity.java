@@ -1,5 +1,6 @@
 package com.rattle.ext;
 
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.drawable.GradientDrawable;
@@ -33,6 +34,23 @@ public class ShakeActivity extends Base implements SensorEventListener {
         if (isMoto() ) root.addView(text("Moto Actions detected: its \"chop twice\" (flashlight) and \"twist\" (camera) use similar motions. Keep Rattle on Double wrist-flick, or turn those Moto Actions off.", 13, 0xFFE9C46A, false));
 
         check("Shake gesture on (screen on & lock screen)", "shake_on", true);
+        // quick-add panel straight after a shake / wake word (no notification tap)
+        LinearLayout qs = card(root);
+        qs.addView(text("⚡ Quick-add panel", 15, TEXT, true));
+        boolean overlay = Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(this);
+        if (overlay) {
+            qs.addView(text("After a shake, a panel slides up over any app: type the amount, pick a category, Save. \"More / Edit\" opens the full editor.", 12, SUB, false));
+            CheckBox on = new CheckBox(this); on.setText("Open the panel directly"); on.setTextColor(TEXT); on.setChecked(p.getBoolean("quick_sheet", true));
+            on.setOnCheckedChangeListener((b, c) -> p.edit().putBoolean("quick_sheet", c).apply());
+            qs.addView(on);
+            smallButton(row(qs), "Try it now", v -> QuickSheet.show(this, "gesture", null));
+        } else {
+            qs.addView(text("Android blocks apps from opening a screen from the background, so right now a shake only shows a notification you have to tap. Allow \"Display over other apps\" and Rattle opens a quick-add panel right away instead.", 12, 0xFFE9C46A, false));
+            smallButton(row(qs), "Allow display over other apps", v -> {
+                try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + getPackageName()))); }
+                catch (Throwable t) { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION)); }
+            });
+        }
         label(root, "Gesture");
         LinearLayout g = row(root);
         style(g, "Double flick", ShakeDetector.STYLE_DOUBLE_FLICK, true);
@@ -129,7 +147,15 @@ public class ShakeActivity extends Base implements SensorEventListener {
 
     @Override public void onAccuracyChanged(Sensor s, int a) {}
     @Override protected void onPause() { super.onPause(); stopTest(); }
-    @Override protected void onResume() { super.onResume(); if (!testing && meter != null) startTest(); }
+    private Boolean overlayWas;
+
+    @Override protected void onResume() {
+        super.onResume();
+        boolean now = Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(this);
+        if (overlayWas != null && overlayWas != now) { recreate(); return; }
+        overlayWas = now;
+        if (!testing && meter != null) startTest();
+    }
 
     @Override public void onRequestPermissionsResult(int req, String[] perms, int[] g) {
         super.onRequestPermissionsResult(req, perms, g);

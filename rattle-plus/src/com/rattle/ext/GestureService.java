@@ -132,6 +132,8 @@ public class GestureService extends Service implements SensorEventListener {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .putExtra("trigger_source", source);
         if (spoken != null && !spoken.isEmpty()) qa.putExtra("spoken_command", spoken);
+        // best: our own bottom panel over the current app (works on every Android version, no tap needed)
+        if (Ext.prefs(this).getBoolean("quick_sheet", true) && QuickSheet.available(this)) { QuickSheet.show(this, source, spoken); return; }
         boolean canDirect = Build.VERSION.SDK_INT < 29 || Settings.canDrawOverlays(this);
         if (canDirect) { try { startActivity(qa); return; } catch (Throwable t) { Ext.log(this, t); } }
         Notification.Builder b = Tick.builder(this, Ext.CH_ALERT)

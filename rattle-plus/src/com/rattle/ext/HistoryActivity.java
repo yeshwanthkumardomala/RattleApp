@@ -31,8 +31,21 @@ public class HistoryActivity extends Base {
     private EditText searchBox;
     static final SimpleDateFormat DF = new SimpleDateFormat("EEE dd MMM, HH:mm", Locale.getDefault());
 
+    private boolean openedPrefill;
+
     @Override protected void build() {
         if (year == 0) { Calendar k = Calendar.getInstance(); year = k.get(Calendar.YEAR); month = k.get(Calendar.MONTH); }
+        if (!openedPrefill && getIntent() != null && getIntent().hasExtra("new_amount")) {
+            // opened from the shake/voice quick-add panel: continue in the full editor
+            openedPrefill = true;
+            Db.Expense e = new Db.Expense();
+            e.amount = getIntent().getDoubleExtra("new_amount", 0);
+            e.note = getIntent().getStringExtra("new_note");
+            String cat = getIntent().getStringExtra("new_category"); if (cat != null) e.category = cat;
+            long w = getIntent().getLongExtra("new_wallet", 0);
+            if (w > 0) e.walletId = w;
+            root.post(() -> edit(e));
+        }
         title(Str.t("history"));
         LinearLayout nav = row(root);
         smallButton(nav, "◀", v -> { shift(-1); });
@@ -168,7 +181,7 @@ public class HistoryActivity extends Base {
     /** Edit dialog for a new or existing expense. */
     void edit(Db.Expense e) {
         boolean isNew = e.id == 0;
-        if (isNew) { e.ts = System.currentTimeMillis(); e.walletId = Db.defaultWalletId(this); }
+        if (isNew) { if (e.ts <= 0) e.ts = System.currentTimeMillis(); if (e.walletId <= 0) e.walletId = Db.defaultWalletId(this); }
         LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(dp(18), dp(8), dp(18), 0);
         EditText amt = inputIn(l, Str.t("amount"), e.amount > 0 ? money(e.amount).replace(",", "") : "", true);
         EditText note = inputIn(l, Str.t("note"), e.merchant != null && !e.merchant.isEmpty() ? e.merchant : e.note, false);
