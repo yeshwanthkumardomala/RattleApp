@@ -50,6 +50,7 @@ object Prefs {
         rattleId = sp.getString("rattle_id", "")!!,
         sheetsLastPull = sp.getLong("sheets_last_pull", 0),
         screenOff = sp.getBoolean("screen_off", false),
+        recurringSkip = sp.getString("recurring_skip", "")!!.split('|').filter { it.isNotBlank() }.toSet(),
     )
 
     fun edit(block: SharedPreferences.Editor.() -> Unit) {
@@ -91,4 +92,5 @@ data class Settings(
     val rattleId: String = "",       // shared key between this phone, the Google Sheet and the PC app
     val sheetsLastPull: Long = 0,
     val screenOff: Boolean = false,  // shake / wake word also with the screen off (wakes the phone)
+    val recurringSkip: Set<String> = emptySet(),
 )

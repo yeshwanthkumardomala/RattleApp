@@ -17,6 +17,7 @@ class RattleApp : Application() {
         Repo.onChanged = { com.dyk.rattle.work.TotalsWidget.refresh(this) }
         Repo.onSaved = { e -> com.dyk.rattle.work.Alerts.afterSave(this, e) }
         com.dyk.rattle.work.DailyWorker.schedule(this)
+        com.dyk.rattle.work.SyncWorker.schedule(this)
         GestureService.sync(this)
         Sheets.schedule()
     }

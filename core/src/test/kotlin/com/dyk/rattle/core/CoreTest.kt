@@ -174,4 +174,29 @@ class CoreTest {
         val names = java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(out.toByteArray())).use { z -> generateSequence { z.nextEntry?.name }.toList() }
         assertTrue("xl/worksheets/sheet1.xml" in names && "[Content_Types].xml" in names)
     }
+
+    @Test fun recurringDetection() {
+        val today = LocalDate.of(2026, 12, 10)
+        fun p(note: String, rs: Long, y: Int, m: Int, d: Int, cat: String = "BILLS") = PastPayment(note, rs * 100, LocalDate.of(y, m, d), cat)
+        val pays = listOf(
+            p("Netflix", 649, 2026, 9, 5), p("NETFLIX", 649, 2026, 10, 5), p("Netflix", 649, 2026, 11, 6), p("Netflix", 649, 2026, 12, 5),
+            p("House rent", 15000, 2026, 10, 1), p("House rent", 15000, 2026, 11, 2), p("house rent", 15500, 2026, 12, 1),
+            p("Swiggy", 300, 2026, 10, 3, "FOOD"), p("Swiggy", 900, 2026, 11, 20, "FOOD"), p("Swiggy", 120, 2026, 12, 8, "FOOD"),  // amounts vary
+            p("Gym", 1000, 2026, 6, 1), p("Gym", 1000, 2026, 7, 1), p("Gym", 1000, 2026, 8, 1),  // stopped
+            p("Petrol", 500, 2026, 11, 2), p("Petrol", 500, 2026, 12, 2),  // only 2 months
+        )
+        val g = Recurring.find(pays, today)
+        assertEquals(listOf("house rent", "netflix"), g.map { it.key })
+        assertEquals(15_000_00L, g[0].amountPaise); assertEquals(1, g[0].day)
+        assertEquals(649_00L, g[1].amountPaise); assertEquals(5, g[1].day); assertEquals(4, g[1].months)
+        assertEquals(listOf("house rent"), Recurring.find(pays, today, skip = setOf("netflix")).map { it.key })
+    }
+
+    @Test fun goalsPerMonth() {
+        val today = LocalDate.of(2026, 12, 10)
+        assertEquals(5_000_00L, Goals.perMonth(20_000_00, 5_000_00, today, LocalDate.of(2027, 2, 28)))   // 15k over Dec, Jan, Feb
+        assertEquals(0L, Goals.perMonth(1_000_00, 1_000_00, today, LocalDate.of(2027, 1, 1)))
+        assertEquals(1_000_00L, Goals.perMonth(1_000_00, 0, today, LocalDate.of(2026, 11, 1)))             // overdue: all now
+        assertNull(Goals.perMonth(1_000_00, 0, today, null))
+    }
 }

@@ -14,6 +14,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +48,7 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -143,6 +146,8 @@ fun EntryForm(
     val wallets by remember { Repo.live { wallets() } }.collectAsState(initial = emptyList())
     val trips by remember { Repo.live { trips().map { it.first } } }.collectAsState(initial = emptyList())
     val people by remember { Repo.live { people() } }.collectAsState(initial = emptyList())
+    val favourites by remember { Repo.live { favourites() } }.collectAsState(initial = emptyList())
+    var removeFav by remember { mutableStateOf<com.dyk.rattle.data.Favourite?>(null) }
     val scope = rememberCoroutineScope()
     val editing = initial != null && initial.id > 0
     val cs = MaterialTheme.colorScheme
@@ -275,6 +280,24 @@ fun EntryForm(
 
         // ---------------- scrolling fields
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = Space.page).padding(top = Space.m, bottom = Space.s)) {
+            // one-tap favourites (new entries only): tap saves, long-press removes
+            if (!editing && favourites.isNotEmpty()) {
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                    favourites.forEach { f ->
+                        val c = categories.firstOrNull { it.key == f.category }
+                        FavPill("${f.label} ${Money.format(f.amount, settings.currency)}", c?.icon ?: "other", c?.color ?: 0xFF7A7468,
+                            onClick = {
+                                if (!saving) { saving = true
+                                    scope.launch {
+                                        val s = withContext(Dispatchers.IO) { Repo.save(Expense(amount = f.amount, category = f.category, walletId = if (f.walletId > 0) f.walletId else walletId,
+                                            note = f.label, ts = System.currentTimeMillis(), source = source)) }
+                                        onDone(s, null)
+                                    }
+                                }
+                            }, onLongClick = { removeFav = f })
+                    }
+                }
+            }
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf(Kind.EXPENSE to "Expense", Kind.INCOME to "Income", Kind.TRANSFER to "Transfer").forEachIndexed { i, (k, label) ->
                     SegmentedButton(selected = kind == k, onClick = { kind = k }, shape = SegmentedButtonDefaults.itemShape(i, 3), label = { Text(label, maxLines = 1) })
@@ -398,6 +421,14 @@ fun EntryForm(
                     { open = if (open == "split") null else "split" }, leading = Icons.Rounded.Group)
                 Pill(if (receipt == null) "Receipt" else "Receipt added", receipt != null || open == "receipt", { open = if (open == "receipt") null else "receipt" },
                     leading = Icons.Rounded.ReceiptLong)
+                if (kind == Kind.EXPENSE && !editing) Pill("Save as favourite", false, {
+                    val a = amount
+                    if (a == null) { showError = true } else scope.launch {
+                        val label = note.trim().ifBlank { categories.firstOrNull { it.key == category }?.label ?: "Expense" }.take(20)
+                        withContext(Dispatchers.IO) { Repo.addFavourite(com.dyk.rattle.data.Favourite(label = label, amount = a, category = category, walletId = walletId)) }
+                        scanMsg = "Added \"$label\" to favourites. Tap it next time to log in one go."
+                    }
+                }, leading = Icons.Rounded.StarOutline)
             }
 
             AnimatedVisibility(open == "trip") {
@@ -462,6 +493,11 @@ fun EntryForm(
         }
     }
 
+    removeFav?.let { f ->
+        ConfirmDialog("Remove favourite?", "\"${f.label}\" will no longer show as a one-tap button.", "Remove",
+            onConfirm = { scope.launch(Dispatchers.IO) { Repo.deleteFavourite(f.id) } }, onDismiss = { removeFav = null })
+    }
+
     if (askDelete && initial != null) {
         ConfirmDialog("Delete this entry?", "${Money.format(initial.amount, settings.currency)} · ${initial.note.ifBlank { "No note" }}. You can undo right after.", "Delete",
             onConfirm = { scope.launch { val d = withContext(Dispatchers.IO) { Repo.delete(initial) }; onDone(null, d) } },
@@ -506,3 +542,21 @@ fun TodayLine() {
 }
 
 @Suppress("unused") private val unusedSource = Source.MANUAL
+
+/** Favourite chip: tap = log it now, long-press = remove. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun FavPill(text: String, icon: String, color: Long, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val c = Color(color)
+    Row(
+        Modifier.heightIn(min = 44.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+            .background(c.copy(alpha = 0.12f))
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick, onClickLabel = "Log $text", onLongClickLabel = "Remove")
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(categoryIcon(icon), null, Modifier.size(18.dp), tint = c)
+        Spacer(Modifier.width(6.dp))
+        Text(text, style = MaterialTheme.typography.labelLarge.tabular, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}

@@ -113,7 +113,11 @@ class Db(context: Context) : SQLiteOpenHelper(context, "rattle3.db", null, VERSI
                     created_at INTEGER NOT NULL)"""
             )
         }
+        if (from < 3) {
+            db.execSQL("CREATE TABLE favourites(id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL, amount INTEGER NOT NULL, category TEXT NOT NULL, wallet_id INTEGER NOT NULL DEFAULT 0, sort INTEGER NOT NULL DEFAULT 0)")
+            db.execSQL("CREATE TABLE goals(id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT NOT NULL UNIQUE, name TEXT NOT NULL, target INTEGER NOT NULL, saved INTEGER NOT NULL DEFAULT 0, deadline INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL, synced INTEGER NOT NULL DEFAULT 0)")
+        }
     }
 
-    companion object { const val VERSION = 2 }
+    companion object { const val VERSION = 3 }
 }

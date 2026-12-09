@@ -75,6 +75,8 @@ import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
 private data class PlanData(
+    val goals: List<com.dyk.rattle.data.Goal>,
+    val suggestions: List<com.dyk.rattle.core.RecurringGuess>,
     val reminders: List<Reminder>,
     val owed: List<Pair<String, Long>>,
     val trips: List<Pair<String, Long>>,
@@ -84,7 +86,10 @@ private data class PlanData(
 @Composable
 fun PlanScreen(pad: PaddingValues, app: AppActions) {
     val cur = Prefs.state.collectAsState().value.currency
-    val data by remember { Repo.live { PlanData(reminders(), owedByPerson(), trips(), categoryMap()) } }.collectAsState(initial = null)
+    val skip = Prefs.state.collectAsState().value.recurringSkip
+    val data by remember(skip) { Repo.live { PlanData(goals(), recurringGuesses(skip), reminders(), owedByPerson(), trips(), categoryMap()) } }.collectAsState(initial = null)
+    var goalEdit by remember { mutableStateOf<com.dyk.rattle.data.Goal?>(null) }
+    var goalAdd by remember { mutableStateOf<com.dyk.rattle.data.Goal?>(null) }
     var editing by remember { mutableStateOf<Reminder?>(null) }
     var settle by remember { mutableStateOf<Pair<String, Long>?>(null) }
     val scope = rememberCoroutineScope()
@@ -97,6 +102,40 @@ fun PlanScreen(pad: PaddingValues, app: AppActions) {
         .padding(bottom = pad.calculateBottomPadding() + Space.xl)) {
         Text("Plan", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = Space.page, vertical = Space.l))
         val d = data ?: return@Column
+
+        // ---------------- goals
+        SectionTitle("Savings goals", Modifier.padding(horizontal = Space.page), action = "New goal", onAction = { goalEdit = com.dyk.rattle.data.Goal(name = "", target = 0) })
+        if (d.goals.isEmpty()) Panel(Modifier.padding(horizontal = Space.page), onClick = { goalEdit = com.dyk.rattle.data.Goal(name = "", target = 0) }) {
+            Text("Save for something", style = MaterialTheme.typography.titleMedium)
+            Text("A trip, a phone, an emergency fund. Rattle shows how much to put aside each month.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else Panel(Modifier.padding(horizontal = Space.page), padding = PaddingValues(vertical = Space.xs)) {
+            d.goals.forEachIndexed { i, g ->
+                if (i > 0) HorizontalDivider(Modifier.padding(start = Space.l), color = MaterialTheme.colorScheme.outlineVariant)
+                GoalRow(g, cur, onEdit = { goalEdit = g }, onAdd = { goalAdd = g })
+            }
+        }
+
+        // ---------------- recurring suggestions
+        if (d.suggestions.isNotEmpty()) {
+            SectionTitle("Looks like a monthly payment", Modifier.padding(horizontal = Space.page))
+            Panel(Modifier.padding(horizontal = Space.page), padding = PaddingValues(vertical = Space.xs)) {
+                d.suggestions.take(4).forEachIndexed { i, g ->
+                    if (i > 0) HorizontalDivider(Modifier.padding(start = Space.l), color = MaterialTheme.colorScheme.outlineVariant)
+                    Column(Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.m)) {
+                        Text(g.name, style = MaterialTheme.typography.bodyLarge)
+                        Text("${Money.format(g.amountPaise, cur)} around the ${ordinal(g.day)} · seen ${g.months} months in a row", style = MaterialTheme.typography.bodySmall.tabular,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.s), modifier = Modifier.padding(top = Space.s)) {
+                            TextButton(onClick = { Prefs.edit { putString("recurring_skip", (skip + g.key).joinToString("|")) } }) { Text("Not a bill") }
+                            TextButton(onClick = {
+                                scope.launch { withContext(Dispatchers.IO) { Repo.saveReminder(Reminder(name = g.name, amount = g.amountPaise, category = g.category, day = g.day)) }
+                                    app.snack("Reminder added for ${g.name}") }
+                            }) { Text("Add reminder") }
+                        }
+                    }
+                }
+            }
+        }
 
         // ---------------- bills
         SectionTitle("Bills & subscriptions", Modifier.padding(horizontal = Space.page), action = "Add", onAction = { editing = Reminder(name = "", amount = 0, day = today.dayOfMonth) })
@@ -178,6 +217,8 @@ fun PlanScreen(pad: PaddingValues, app: AppActions) {
     }
 
     editing?.let { r -> ReminderDialog(r, d = data?.cats ?: emptyMap(), onDismiss = { editing = null }) }
+    goalEdit?.let { g -> GoalDialog(g, onDismiss = { goalEdit = null }) }
+    goalAdd?.let { g -> AddToGoalDialog(g, cur, onDismiss = { goalAdd = null }, snack = app.snack) }
     settle?.let { (p, a) ->
         ConfirmDialog("Settle up with $p?", "Marks ${Money.format(a, cur)} as paid back. Your expenses stay as they are.", "Settle",
             onConfirm = { scope.launch { withContext(Dispatchers.IO) { Repo.settlePerson(p) }; app.snack("Settled with $p") } },
@@ -276,3 +317,102 @@ fun TripScreen(trip: String, onBack: () -> Unit, app: AppActions) {
 }
 
 @Suppress("unused") private val keepIcon = Icons.Rounded.Add
+
+@Composable
+private fun GoalRow(g: com.dyk.rattle.data.Goal, cur: String, onEdit: () -> Unit, onAdd: () -> Unit) {
+    val today = LocalDate.now(Periods.zone)
+    val dl = if (g.deadline > 0) LocalDate.ofEpochDay(g.deadline) else null
+    val per = com.dyk.rattle.core.Goals.perMonth(g.target, g.saved, today, dl)
+    val frac = if (g.target > 0) g.saved.toFloat() / g.target else 0f
+    Column(Modifier.fillMaxWidth().clickable(onClick = onEdit).padding(horizontal = Space.l, vertical = Space.m)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(g.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${(frac * 100).toInt().coerceAtMost(100)}%", style = MaterialTheme.typography.titleSmall.tabular)
+        }
+        Spacer(Modifier.size(6.dp))
+        com.dyk.rattle.ui.kit.Meter(frac, warnAt = 2f, color = LocalSemantic.current.income)
+        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "${Money.format(g.saved, cur)} of ${Money.format(g.target, cur)}" + when {
+                    g.saved >= g.target -> " · reached"
+                    per != null && dl != null -> " · ${Money.format(per, cur)}/month until ${dl.month.name.take(3).lowercase().replaceFirstChar { it.uppercase() }} ${dl.year}"
+                    else -> ""
+                },
+                style = MaterialTheme.typography.bodySmall.tabular, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
+            )
+            if (g.saved < g.target) TextButton(onClick = onAdd) { Text("Add money") }
+        }
+    }
+}
+
+@Composable
+private fun GoalDialog(g: com.dyk.rattle.data.Goal, onDismiss: () -> Unit) {
+    var name by remember { mutableStateOf(g.name) }
+    var target by remember { mutableStateOf(if (g.target > 0) Money.plain(g.target) else "") }
+    var saved by remember { mutableStateOf(if (g.saved > 0) Money.plain(g.saved) else "") }
+    var deadline by remember { mutableStateOf(if (g.deadline > 0) LocalDate.ofEpochDay(g.deadline).toString() else "") }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val t = Calc.paise(target)
+    val sv = if (saved.isBlank()) 0L else Calc.paise(saved)
+    val dl = if (deadline.isBlank()) 0L else runCatching { LocalDate.parse(deadline.trim()).toEpochDay() }.getOrNull()
+    val ok = name.isNotBlank() && t != null && sv != null && dl != null
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (g.id > 0) "Edit goal" else "New savings goal") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                OutlinedTextField(name, { name = it.take(30) }, label = { Text("Goal") }, placeholder = { Text("e.g. Goa trip") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next))
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                    OutlinedTextField(target, { target = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(12) }, label = { Text("Target") }, singleLine = true,
+                        isError = target.isNotBlank() && t == null, modifier = Modifier.weight(1f), shape = MaterialTheme.shapes.medium,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next))
+                    OutlinedTextField(saved, { saved = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(12) }, label = { Text("Saved so far") }, singleLine = true,
+                        isError = saved.isNotBlank() && sv == null, modifier = Modifier.weight(1f), shape = MaterialTheme.shapes.medium,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next))
+                }
+                OutlinedTextField(deadline, { deadline = it.take(10) }, label = { Text("By (YYYY-MM-DD, optional)") }, singleLine = true,
+                    isError = deadline.isNotBlank() && dl == null, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+                    supportingText = { if (deadline.isNotBlank() && dl == null) Text("Use a date like 2027-03-01") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done))
+                if (g.id > 0) TextButton(onClick = { confirmDelete = true }) { Text("Delete goal", color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = ok, onClick = {
+                scope.launch { withContext(Dispatchers.IO) { Repo.saveGoal(g.copy(name = name, target = t!!, saved = sv!!, deadline = dl!!)) }; onDismiss() }
+            }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+    if (confirmDelete) ConfirmDialog("Delete ${g.name}?", "Removes the goal from your phone and PC. Your expenses don't change.", "Delete",
+        onConfirm = { scope.launch { withContext(Dispatchers.IO) { Repo.deleteGoal(g) }; onDismiss() } }, onDismiss = { confirmDelete = false })
+}
+
+@Composable
+private fun AddToGoalDialog(g: com.dyk.rattle.data.Goal, cur: String, onDismiss: () -> Unit, snack: (String) -> Unit) {
+    var amount by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val a = Calc.paise(amount)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add to ${g.name}") },
+        text = {
+            OutlinedTextField(amount, { amount = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(12) }, label = { Text("Amount") }, prefix = { Text(cur) },
+                singleLine = true, isError = amount.isNotBlank() && a == null, shape = MaterialTheme.shapes.medium,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done))
+        },
+        confirmButton = {
+            TextButton(enabled = a != null, onClick = {
+                scope.launch {
+                    withContext(Dispatchers.IO) { Repo.saveGoal(g.copy(saved = g.saved + a!!)) }
+                    snack(if (g.saved + a!! >= g.target) "Goal reached: ${g.name}" else "Added ${Money.format(a, cur)} to ${g.name}")
+                    onDismiss()
+                }
+            }) { Text("Add") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}

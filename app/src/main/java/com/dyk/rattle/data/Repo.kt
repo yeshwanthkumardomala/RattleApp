@@ -262,6 +262,53 @@ object Repo {
         lastDeletedSplits.filter { it.expenseUuid == e.uuid }.forEach { addSplit(it) }
     }
 
+    // ---------------- favourites ----------------
+    fun favourites(): List<Favourite> = sql.rawQuery("SELECT id,label,amount,category,wallet_id FROM favourites ORDER BY sort, id", null)
+        .all { Favourite(getLong(0), getString(1), getLong(2), getString(3), getLong(4)) }
+    fun addFavourite(f: Favourite) {
+        sql.insert("favourites", null, ContentValues().apply { put("label", f.label.trim()); put("amount", f.amount); put("category", f.category); put("wallet_id", f.walletId) }); bump()
+    }
+    fun deleteFavourite(id: Long) { sql.delete("favourites", "id=?", arrayOf(id.toString())); bump() }
+
+    // ---------------- goals ----------------
+    fun goals(): List<Goal> = sql.rawQuery("SELECT id,uuid,name,target,saved,deadline,updated FROM goals ORDER BY deadline=0, deadline, id", null)
+        .all { Goal(getLong(0), getString(1), getString(2), getLong(3), getLong(4), getLong(5), getLong(6)) }
+    fun saveGoal(g: Goal, fromSync: Boolean = false): Goal {
+        val uuid = g.uuid.ifEmpty { UUID.randomUUID().toString() }
+        val updated = if (fromSync) g.updated else System.currentTimeMillis()
+        val v = ContentValues().apply { put("uuid", uuid); put("name", g.name.trim()); put("target", g.target); put("saved", g.saved); put("deadline", g.deadline); put("updated", updated); put("synced", if (fromSync) 1 else 0) }
+        val exists = sql.rawQuery("SELECT id, updated FROM goals WHERE uuid=?", arrayOf(uuid)).use { if (it.moveToFirst()) it.getLong(0) to it.getLong(1) else null }
+        if (exists != null) { if (fromSync && exists.second >= updated) return g; sql.update("goals", v, "id=?", arrayOf(exists.first.toString())) }
+        else sql.insert("goals", null, v)
+        bump(sheets = !fromSync)
+        return g.copy(uuid = uuid, updated = updated)
+    }
+    fun deleteGoal(g: Goal) {
+        sql.delete("goals", "uuid=?", arrayOf(g.uuid))
+        sql.insertWithOnConflict("sheet_deletes", null, ContentValues().apply { put("uuid", "goal:" + g.uuid) }, SQLiteDatabase.CONFLICT_IGNORE)
+        bump(sheets = true)
+    }
+    fun unsyncedGoals(): List<Goal> = sql.rawQuery("SELECT id,uuid,name,target,saved,deadline,updated FROM goals WHERE synced=0", null)
+        .all { Goal(getLong(0), getString(1), getString(2), getLong(3), getLong(4), getLong(5), getLong(6)) }
+    fun markGoalSynced(uuid: String) { sql.execSQL("UPDATE goals SET synced=1 WHERE uuid=?", arrayOf(uuid)) }
+    fun deleteGoalRemote(uuid: String) { if (sql.delete("goals", "uuid=?", arrayOf(uuid)) > 0) bump() }
+
+    // ---------------- charts ----------------
+    /** Spending and income for the last [n] months, oldest first. */
+    fun months(n: Int): List<Triple<java.time.YearMonth, Long, Long>> {
+        val now = java.time.YearMonth.now(Periods.zone)
+        return (n - 1 downTo 0).map { i -> val ym = now.minusMonths(i.toLong()); Triple(ym, sum(Periods.month(ym)), sum(Periods.month(ym), Kind.INCOME)) }
+    }
+
+    // ---------------- recurring ----------------
+    fun recurringGuesses(skip: Set<String>): List<com.dyk.rattle.core.RecurringGuess> {
+        val from = Periods.month(java.time.YearMonth.now(Periods.zone).minusMonths(5)).first
+        val pays = sql.rawQuery("SELECT note, amount, ts, category FROM expenses WHERE kind='EXPENSE' AND ts>=? AND note<>''", arrayOf(from.toString()))
+            .all { com.dyk.rattle.core.PastPayment(getString(0), getLong(1), Periods.date(getLong(2)), getString(3)) }
+        val have = reminders().map { com.dyk.rattle.core.Recurring.key(it.name) }.toSet()
+        return com.dyk.rattle.core.Recurring.find(pays, java.time.LocalDate.now(Periods.zone), skip + have)
+    }
+
     // ---------------- trips ----------------
     fun trips(): List<Pair<String, Long>> = sql.rawQuery(
         "SELECT trip, SUM(CASE WHEN kind='EXPENSE' THEN amount ELSE 0 END), MAX(ts) m FROM expenses WHERE trip<>'' GROUP BY trip ORDER BY m DESC", null

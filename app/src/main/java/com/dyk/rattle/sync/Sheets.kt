@@ -71,7 +71,14 @@ object Sheets {
         val cats = Repo.categoryMap()
         val wallets = Repo.wallets(true).associateBy { it.id }
         for (uuid in Repo.pendingDeletes()) {
-            post(url, JSONObject().put("action", "delete").put("id", uuid)); Repo.deleteSynced(uuid); sent++
+            if (uuid.startsWith("goal:")) post(url, JSONObject().put("action", "goal_delete").put("id", uuid.removePrefix("goal:")))
+            else post(url, JSONObject().put("action", "delete").put("id", uuid))
+            Repo.deleteSynced(uuid); sent++
+        }
+        for (g in Repo.unsyncedGoals()) {
+            post(url, JSONObject().put("action", "goal_put").put("id", g.uuid).put("name", g.name).put("target", g.target / 100.0)
+                .put("saved", g.saved / 100.0).put("deadline", if (g.deadline > 0) java.time.LocalDate.ofEpochDay(g.deadline).toString() else "").put("updated", g.updated))
+            Repo.markGoalSynced(g.uuid); sent++
         }
         while (true) {
             val batch = Repo.unsynced(25)
@@ -96,6 +103,16 @@ object Sheets {
             if (Repo.applyRemote(o.getString("id"), o.optLong("ts"), Math.round(o.optDouble("amount", 0.0) * 100), o.optString("category"),
                     o.optString("wallet"), o.optString("note"), o.optString("kind", Kind.EXPENSE), o.optString("trip"), o.optLong("updated"))) got++
         }
+        j.optJSONArray("goals")?.let { gs ->
+            for (i in 0 until gs.length()) {
+                val o = gs.getJSONObject(i)
+                val dl = o.optString("deadline").let { d -> runCatching { java.time.LocalDate.parse(d.take(10)).toEpochDay() }.getOrDefault(0L) }
+                Repo.saveGoal(com.dyk.rattle.data.Goal(uuid = o.getString("id"), name = o.optString("name"), target = Math.round(o.optDouble("target", 0.0) * 100),
+                    saved = Math.round(o.optDouble("saved", 0.0) * 100), deadline = dl, updated = o.optLong("updated")), fromSync = true)
+                got++
+            }
+        }
+        j.optJSONArray("goalsDeleted")?.let { d -> for (i in 0 until d.length()) Repo.deleteGoalRemote(d.getString(i)) }
         val del = j.optJSONArray("deleted")
         if (del != null) for (i in 0 until del.length()) if (Repo.deleteRemote(del.getString(i))) got++
         // small overlap so nothing is missed between the sheet's clock and ours

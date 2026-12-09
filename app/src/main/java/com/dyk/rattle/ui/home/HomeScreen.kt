@@ -66,6 +66,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 private data class HomeData(
+    val goal: com.dyk.rattle.data.Goal?,
     val totals: com.dyk.rattle.data.Totals,
     val recent: List<com.dyk.rattle.data.Expense>,
     val detected: List<Detected>,
@@ -77,7 +78,7 @@ private data class HomeData(
 fun HomeScreen(pad: PaddingValues, app: AppActions) {
     val settings by Prefs.state.collectAsState()
     val data by remember {
-        Repo.live { HomeData(totals(), recent(6), detected(), categoryMap(), wallets(true).associateBy { it.id }) }
+        Repo.live { HomeData(goals().firstOrNull { it.saved < it.target }, totals(), recent(6), detected(), categoryMap(), wallets(true).associateBy { it.id }) }
     }.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
     val cur = settings.currency
@@ -130,6 +131,20 @@ fun HomeScreen(pad: PaddingValues, app: AppActions) {
                     }
                 } else if (t != null) {
                     TextButton(onClick = { app.go(Sub.BUDGETS) }, contentPadding = PaddingValues(0.dp)) { Text("Set a monthly budget") }
+                }
+            }
+        }
+
+        // ---- nearest savings goal
+        data?.goal?.let { g ->
+            item {
+                Panel(Modifier.padding(horizontal = Space.page).padding(top = Space.m), onClick = { app.tab(Tab.PLAN) }) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(g.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        Text("${Money.format(g.saved, cur)} of ${Money.format(g.target, cur)}", style = MaterialTheme.typography.bodySmall.tabular, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.size(Space.s))
+                    Meter(if (g.target > 0) g.saved.toFloat() / g.target else 0f, warnAt = 2f, color = sem.income)
                 }
             }
         }

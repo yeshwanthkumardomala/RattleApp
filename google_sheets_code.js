@@ -15,6 +15,8 @@ var RATTLE_ID = "__RATTLE_ID__";
 
 var SHEET = "Rattle Expenses";
 var GONE = "Rattle Deleted";
+var GOALS = "Rattle Goals";
+var GHEAD = ["Goal", "Target", "Saved", "Deadline", "ID", "Updated"];
 var HEAD = ["Date", "Time", "Amount", "Category", "Wallet", "Note", "Type", "Trip", "ID", "Updated", "Device", "Timestamp"];
 
 function ok_(key) { return RATTLE_ID && String(key || "").trim().toUpperCase() === RATTLE_ID.toUpperCase(); }
@@ -43,6 +45,36 @@ function gone_() {
   var sh = ss.getSheetByName(GONE);
   if (!sh) { sh = ss.insertSheet(GONE); sh.getRange(1, 1, 1, 2).setValues([["ID", "Deleted"]]); sh.hideSheet(); }
   return sh;
+}
+
+function goalsSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(GOALS);
+  if (!sh) { sh = ss.insertSheet(GOALS); sh.getRange(1, 1, 1, GHEAD.length).setValues([GHEAD]).setFontWeight("bold").setBackground("#10483B").setFontColor("#FFFFFF"); sh.setFrozenRows(1); }
+  return sh;
+}
+function goalRow_(sh, id) {
+  var last = sh.getLastRow(); if (last < 2) return -1;
+  var ids = sh.getRange(2, 5, last - 1, 1).getValues();
+  for (var i = 0; i < ids.length; i++) if (String(ids[i][0]) === String(id)) return i + 2;
+  return -1;
+}
+function goalPut_(g) {
+  var sh = goalsSheet_(); if (!g.id) g.id = Utilities.getUuid(); g.updated = Number(g.updated) || Date.now();
+  var row = goalRow_(sh, g.id);
+  var vals = [safe_(g.name), Number(g.target) || 0, Number(g.saved) || 0, String(g.deadline || ""), String(g.id), g.updated];
+  if (row > 0) { if (Number(sh.getRange(row, 6).getValue()) > g.updated) return; sh.getRange(row, 1, 1, GHEAD.length).setValues([vals]); }
+  else sh.appendRow(vals);
+}
+function goalDel_(id) { var sh = goalsSheet_(); var r = goalRow_(sh, id); if (r > 0) sh.deleteRow(r); gone_().appendRow(["goal:" + id, Date.now()]); }
+function goals_(since) {
+  var sh = goalsSheet_(); var last = sh.getLastRow();
+  var rows = last < 2 ? [] : sh.getRange(2, 1, last - 1, GHEAD.length).getValues();
+  var tz = Session.getScriptTimeZone();
+  return rows.map(function (r) {
+    return { id: String(r[4]), name: unsafe_(r[0]), target: Number(r[1]) || 0, saved: Number(r[2]) || 0,
+             deadline: r[3] instanceof Date ? Utilities.formatDate(r[3], tz, "yyyy-MM-dd") : String(r[3] || ""), updated: Number(r[5]) || 0 };
+  }).filter(function (g) { return g.id && g.updated >= (Number(since) || 0); });
 }
 
 function rowOf_(sh, id) {
@@ -97,8 +129,10 @@ function list_(since) {
   var items = [];
   for (var i = 0; i < rows.length; i++) { var e = fromRow_(rows[i]); if (e.id && e.updated >= since) items.push(e); }
   var g = gone_(); var gl = g.getLastRow();
-  var dels = gl < 2 ? [] : g.getRange(2, 1, gl - 1, 2).getValues().filter(function (r) { return Number(r[1]) >= since; }).map(function (r) { return String(r[0]); });
-  return { status: "success", now: Date.now(), items: items, deleted: dels };
+  var all = gl < 2 ? [] : g.getRange(2, 1, gl - 1, 2).getValues().filter(function (r) { return Number(r[1]) >= since; }).map(function (r) { return String(r[0]); });
+  var dels = all.filter(function (x) { return x.indexOf("goal:") !== 0; });
+  var gdels = all.filter(function (x) { return x.indexOf("goal:") === 0; }).map(function (x) { return x.substring(5); });
+  return { status: "success", now: Date.now(), items: items, deleted: dels, goals: goals_(since), goalsDeleted: gdels };
 }
 
 // ---------------- phone API (JSON) ----------------
@@ -111,6 +145,8 @@ function doPost(e) {
     if (d.action === "delete") { remove_(d.id); return json_({ status: "success" }); }
     if (d.action === "upsert") { upsert_(d); return json_({ status: "success" }); }
     if (d.action === "list") return json_(list_(d.since));
+    if (d.action === "goal_put") { goalPut_(d); return json_({ status: "success" }); }
+    if (d.action === "goal_delete") { goalDel_(d.id); return json_({ status: "success" }); }
     return json_({ status: "error", message: "Unknown action" });
   } catch (err) { return json_({ status: "error", message: String(err) }); }
   finally { lock.releaseLock(); }
@@ -127,6 +163,11 @@ function doGet(e) {
 // ---------------- PC app API (called from the page with google.script.run) ----------------
 function pcList(key) { if (!ok_(key)) throw new Error("Wrong Rattle ID"); return list_(0); }
 function pcSave(key, e) { if (!ok_(key)) throw new Error("Wrong Rattle ID"); e.device = "PC"; e.updated = Date.now(); return upsert_(e); }
+function pcGoalAdd(key, id, amount) {
+  if (!ok_(key)) throw new Error("Wrong Rattle ID");
+  var g = goals_(0).filter(function (x) { return x.id === id; })[0]; if (!g) throw new Error("Goal not found");
+  g.saved = Math.round((Number(g.saved) + Number(amount)) * 100) / 100; g.updated = Date.now(); goalPut_(g); return g;
+}
 function pcDelete(key, id) { if (!ok_(key)) throw new Error("Wrong Rattle ID"); remove_(id); return true; }
 
 var PC_APP = '<!doctype html><html><head><meta charset="utf-8"><title>Rattle</title>' +
@@ -160,7 +201,9 @@ var PC_APP = '<!doctype html><html><head><meta charset="utf-8"><title>Rattle</ti
 '<div class="card"><div class="label">Entries</div><div class="big" id="count"></div></div></div>' +
 '<div class="row" style="margin:20px 0 8px"><input id="q" placeholder="Search notes, categories, amounts" oninput="render()" style="flex:1"><button onclick="csv()">Download CSV</button><button onclick="load()">Refresh</button></div>' +
 '<div class="split"><div class="card" style="padding:6px 12px"><table><thead><tr><th>Date</th><th>Note</th><th class="hide-s">Category</th><th class="hide-s">Wallet</th><th class="r">Amount</th></tr></thead><tbody id="rows"></tbody></table><p id="empty" class="muted" hidden style="padding:16px">No entries this month.</p></div>' +
-'<div class="card"><b>By category</b><div id="cats" style="margin-top:12px"></div></div></div></main></div>' +
+'<div><div class="card"><b>By category</b> <span class="muted" style="font-size:13px">vs last month</span><div id="cats" style="margin-top:12px"></div></div>' +
+'<div class="card" style="margin-top:12px"><b>Last 6 months</b><div id="trend" style="margin-top:12px"></div></div>' +
+'<div class="card" style="margin-top:12px"><b>Savings goals</b><div id="goals" style="margin-top:12px"></div></div></div></div></main></div>' +
 '<dialog id="dlg"><h3 id="dtitle" style="margin-top:0">Add expense</h3><div class="grid" style="grid-template-columns:1fr 1fr">' +
 '<label>Amount<input id="f_amount" inputmode="decimal"></label><label>Type<select id="f_kind"><option value="EXPENSE">Expense</option><option value="INCOME">Income</option></select></label>' +
 '<label>Category<input id="f_category" list="catlist"></label><label>Wallet<input id="f_wallet" list="walist"></label>' +
@@ -169,11 +212,11 @@ var PC_APP = '<!doctype html><html><head><meta charset="utf-8"><title>Rattle</ti
 '<div class="row" style="justify-content:flex-end;margin-top:12px"><button id="delbtn" onclick="del()" style="color:var(--red);margin-right:auto">Delete</button><button onclick="dlg.close()">Cancel</button><button class="primary" onclick="save()">Save</button></div></dialog>' +
 '<datalist id="catlist"></datalist><datalist id="walist"></datalist><div class="toast" id="toast"></div>' +
 '<script>' +
-'var KEY=localStorage.getItem("rattle_id")||"",ALL=[],VIEW=new Date(),CUR=null;' +
+'var KEY=localStorage.getItem("rattle_id")||"",ALL=[],GOALS=[],VIEW=new Date(),CUR=null;' +
 'function $(i){return document.getElementById(i)}function money(n){return "\\u20B9"+Number(n).toLocaleString("en-IN",{maximumFractionDigits:2})}' +
 'function toast(t){var e=$("toast");e.textContent=t;e.style.display="block";setTimeout(function(){e.style.display="none"},2500)}' +
 'function login(){KEY=$("key").value.trim();$("lerr").textContent="Checking\\u2026";load(true)}' +
-'function load(first){google.script.run.withSuccessHandler(function(r){localStorage.setItem("rattle_id",KEY);ALL=r.items;$("login").hidden=true;$("app").hidden=false;render()})' +
+'function load(first){google.script.run.withSuccessHandler(function(r){localStorage.setItem("rattle_id",KEY);ALL=r.items;GOALS=r.goals||[];$("login").hidden=true;$("app").hidden=false;render()})' +
 '.withFailureHandler(function(e){if(first||!ALL.length){$("login").hidden=false;$("app").hidden=true;$("lerr").textContent=e.message||"Couldn\\u2019t connect"}else toast(e.message)}).pcList(KEY)}' +
 'function ym(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}function move(n){VIEW.setMonth(VIEW.getMonth()+n);render()}' +
 'function render(){var m=ym(VIEW),q=$("q").value.toLowerCase();$("month").textContent=VIEW.toLocaleString("en-IN",{month:"long",year:"numeric"});' +
@@ -182,8 +225,14 @@ var PC_APP = '<!doctype html><html><head><meta charset="utf-8"><title>Rattle</ti
 '$("spent").textContent=money(sp);$("income").textContent=money(inc);$("count").textContent=list.length;' +
 '$("rows").innerHTML=list.map(function(e,i){var d=new Date(e.ts);return "<tr class=click onclick=edit(\\""+e.id+"\\")><td>"+d.toLocaleDateString("en-IN",{day:"numeric",month:"short"})+"</td><td>"+esc(e.note||e.category)+(e.trip?" <span class=muted>\\u00B7 "+esc(e.trip)+"</span>":"")+"</td><td class=hide-s>"+esc(e.category)+"</td><td class=hide-s>"+esc(e.wallet)+"</td><td class=\\"r"+(e.kind==="INCOME"?" inc":"")+"\\">"+(e.kind==="INCOME"?"+":"")+money(e.amount)+"</td></tr>"}).join("");' +
 '$("empty").hidden=list.length>0;var ks=Object.keys(cats).sort(function(a,b){return cats[b]-cats[a]});' +
-'$("cats").innerHTML=ks.length?ks.map(function(k){var p=sp?Math.round(cats[k]*100/sp):0;return "<div style=margin-bottom:12px><div class=row style=justify-content:space-between><span>"+esc(k)+"</span><b>"+money(cats[k])+"</b></div><div class=bar><i style=width:"+p+"%></i></div></div>"}).join(""):"<p class=muted>Nothing yet.</p>";' +
+'var pv=new Date(VIEW);pv.setMonth(pv.getMonth()-1);var pm=ym(pv),prev={};ALL.forEach(function(e){if(ym(new Date(e.ts))===pm&&e.kind==="EXPENSE")prev[e.category]=(prev[e.category]||0)+e.amount});' +
+'var mx=Math.max.apply(null,ks.map(function(k){return Math.max(cats[k],prev[k]||0)}).concat([1]));' +
+'$("cats").innerHTML=ks.length?ks.map(function(k){var d=cats[k]-(prev[k]||0);return "<div style=margin-bottom:14px><div class=row style=justify-content:space-between><span>"+esc(k)+"</span><b>"+money(cats[k])+"</b></div><div class=bar><i style=width:"+Math.round(cats[k]*100/mx)+"%></i></div><div class=bar style=margin-top:3px;opacity:.45><i style=width:"+Math.round((prev[k]||0)*100/mx)+"%></i></div><div class=muted style=font-size:12px>"+(prev[k]?(d>=0?"+":"\u2212")+money(Math.abs(d))+" vs last month":"new this month")+"</div></div>"}).join(""):"<p class=muted>Nothing yet.</p>";' +
+'var tr=[];for(var i=5;i>=0;i--){var t=new Date(VIEW);t.setDate(1);t.setMonth(t.getMonth()-i);var k2=ym(t),s2=0;ALL.forEach(function(e){if(e.kind==="EXPENSE"&&ym(new Date(e.ts))===k2)s2+=e.amount});tr.push([t,s2])}' +
+'var tm=Math.max.apply(null,tr.map(function(x){return x[1]}).concat([1]));$("trend").innerHTML="<div style=display:flex;gap:8px;align-items:flex-end;height:120px>"+tr.map(function(x,i){return "<div style=flex:1;text-align:center><div title=\\""+money(x[1])+"\\" style=\\"height:"+Math.max(2,Math.round(x[1]*100/tm))+"px;background:var(--pine);border-radius:6px;opacity:"+(i===5?1:.55)+"\\"></div><div class=muted style=font-size:11px;margin-top:4px>"+x[0].toLocaleString("en-IN",{month:"short"})+"</div></div>"}).join("")+"</div>";' +
+'$("goals").innerHTML=GOALS.length?GOALS.map(function(g){var p=g.target?Math.min(100,Math.round(g.saved*100/g.target)):0;return "<div style=margin-bottom:14px><div class=row style=justify-content:space-between><span>"+esc(g.name)+"</span><b>"+p+"%</b></div><div class=bar><i style=width:"+p+"%></i></div><div class=row style=justify-content:space-between;margin-top:4px><span class=muted style=font-size:12px>"+money(g.saved)+" of "+money(g.target)+(g.deadline?" \u00B7 by "+g.deadline:"")+"</span><button style=min-height:32px;padding:4px_10px onclick=addGoal(\\""+g.id+"\\")>Add money</button></div></div>"}).join("").replace(/padding:4px_10px/g,"padding:4px 10px"):"<p class=muted>Create goals in the Rattle app (Plan tab).</p>";' +
 'var cs={},ws={};ALL.forEach(function(e){cs[e.category]=1;ws[e.wallet]=1});$("catlist").innerHTML=Object.keys(cs).map(function(c){return "<option value=\\""+esc(c)+"\\">"}).join("");$("walist").innerHTML=Object.keys(ws).map(function(c){return "<option value=\\""+esc(c)+"\\">"}).join("")}' +
+'function addGoal(id){var a=parseFloat(prompt("Amount to add to this goal (\u20B9)")||"");if(!(a>0))return;google.script.run.withSuccessHandler(function(){toast("Added to goal");load()}).withFailureHandler(function(x){toast(x.message)}).pcGoalAdd(KEY,id,a)}' +
 'function esc(s){return String(s||"").replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;"}[c]})}' +
 'function edit(id){CUR=ALL.filter(function(e){return e.id===id})[0]||null;var e=CUR||{amount:"",kind:"EXPENSE",category:"Food",wallet:"Cash",note:"",trip:"",ts:Date.now()};var d=new Date(e.ts);' +
 '$("dtitle").textContent=CUR?"Edit entry":"Add expense";$("f_amount").value=e.amount;$("f_kind").value=e.kind==="INCOME"?"INCOME":"EXPENSE";$("f_category").value=e.category;$("f_wallet").value=e.wallet;$("f_note").value=e.note;$("f_trip").value=e.trip||"";' +

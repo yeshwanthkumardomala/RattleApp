@@ -1,7 +1,7 @@
 {
-  "versionCode": 101,
-  "versionName": "3.1.0",
-  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.1.0/Rattle_v3.1.0.apk",
-  "sha256": "b7a8dccec2a946858d8e62e4b47a8d70f16b31a3218cd33e8acb85ffc612311f",
-  "releaseNotes": "PC app + two-way Google Sheets sync with one Rattle ID. Shake / wake word can wake the phone into Quick entry. Help for Android's restricted-settings block."
+  "versionCode": 102,
+  "versionName": "3.2.0",
+  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.2.0/Rattle_v3.2.0.apk",
+  "sha256": "90ee5b2a224ad9b05a1575e7458b33d0f80175541ee2f4fa09da46e8364c1e44",
+  "releaseNotes": "Favourites (one-tap), savings goals, recurring-payment suggestions, 6-month trend and month-vs-month charts on phone and PC, goals synced with the PC, sync every 30 minutes."
 }

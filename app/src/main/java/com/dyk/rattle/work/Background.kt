@@ -43,6 +43,22 @@ import java.time.YearMonth
 
 private val bg = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+/** Every 30 minutes when online: two-way Google Sheets / PC sync. */
+class SyncWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
+    companion object {
+        fun schedule(c: Context) {
+            val req = PeriodicWorkRequestBuilder<SyncWorker>(Duration.ofMinutes(30))
+                .setConstraints(androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build()).build()
+            WorkManager.getInstance(c).enqueueUniquePeriodicWork("sheets_sync", ExistingPeriodicWorkPolicy.KEEP, req)
+        }
+    }
+    override suspend fun doWork(): Result {
+        Prefs.init(applicationContext); Repo.init(applicationContext)
+        if (!Prefs.now.sheetsOn || Prefs.now.sheetsUrl.isBlank()) return Result.success()
+        return if (com.dyk.rattle.sync.Sheets.sync().isSuccess) Result.success() else Result.retry()
+    }
+}
+
 /** Once a day (~9 AM): bill reminders and the automatic monthly PDF on the 1st. */
 class DailyWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
     companion object {

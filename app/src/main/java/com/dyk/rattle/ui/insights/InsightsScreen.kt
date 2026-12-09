@@ -75,6 +75,8 @@ private data class MonthData(
     val daily: Map<Long, Long>,
     val budgets: Map<String, Long>,
     val cats: Map<String, com.dyk.rattle.data.Category>,
+    val prevByCat: Map<String, Long>,
+    val trend: List<Triple<YearMonth, Long, Long>>,
 )
 
 @Composable
@@ -88,7 +90,8 @@ fun InsightsScreen(pad: PaddingValues, app: AppActions) {
     val data by remember {
         combine(Repo.changes, ymFlow) { _, m -> m }.map { m ->
             val r = Periods.month(m)
-            MonthData(m, Repo.sum(r), Repo.sum(Periods.month(m.minusMonths(1))), Repo.byCategory(r), Repo.daily(r), Repo.budgets(), Repo.categoryMap())
+            MonthData(m, Repo.sum(r), Repo.sum(Periods.month(m.minusMonths(1))), Repo.byCategory(r), Repo.daily(r), Repo.budgets(), Repo.categoryMap(),
+                Repo.byCategory(Periods.month(m.minusMonths(1))).toMap(), Repo.months(6))
         }.flowOn(Dispatchers.IO)
     }.collectAsState(initial = null)
     val sem = LocalSemantic.current
@@ -131,6 +134,32 @@ fun InsightsScreen(pad: PaddingValues, app: AppActions) {
             if (top != null) KeyValue("Highest day", "${LocalDate.ofEpochDay(top.key).dayOfMonth} ${d.ym.month.name.take(3).lowercase().replaceFirstChar { it.uppercase() }} · ${Money.format(top.value, cur)}")
         }
 
+        // ---- 6-month trend
+        SectionTitle("Last 6 months", Modifier.padding(horizontal = Space.page))
+        Panel(Modifier.padding(horizontal = Space.page)) {
+            val max = (d.trend.maxOfOrNull { maxOf(it.second, it.third) } ?: 1L).coerceAtLeast(1L)
+            val bar = MaterialTheme.colorScheme.primary
+            val inc = sem.income
+            Row(Modifier.fillMaxWidth().height(130.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
+                d.trend.forEachIndexed { i, (ym2, spent, income) ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(Money.compact(spent, cur), style = MaterialTheme.typography.labelSmall.tabular, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        Spacer(Modifier.size(2.dp))
+                        Canvas(Modifier.fillMaxWidth().height(96.dp).semantics { contentDescription = "${Periods.monthLabel(ym2)}: spent ${Money.format(spent, cur)}" }) {
+                            val h = if (spent == 0L) 2f else (spent.toFloat() / max * size.height).coerceAtLeast(3f)
+                            drawRoundRect(bar.copy(alpha = if (i == d.trend.lastIndex) 1f else 0.55f), Offset(0f, size.height - h), Size(size.width, h), CornerRadius(8f, 8f))
+                            if (income > 0) { val y = size.height - income.toFloat() / max * size.height; drawRect(inc, Offset(0f, y - 1.5f), Size(size.width, 3f)) }
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                d.trend.forEach { (ym2, _, _) -> Text(ym2.month.name.take(3).lowercase().replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), textAlign = TextAlign.Center) }
+            }
+            if (d.trend.any { it.third > 0 }) Text("Green line = income", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Space.s))
+        }
+
         // ---- categories
         SectionTitle("By category", Modifier.padding(horizontal = Space.page), action = "Budgets", onAction = { app.go(Sub.BUDGETS) })
         Panel(Modifier.padding(horizontal = Space.page), padding = PaddingValues(vertical = Space.s)) {
@@ -157,6 +186,12 @@ fun InsightsScreen(pad: PaddingValues, app: AppActions) {
                             Meter(amount.toFloat() / d.total, color = Color(c?.color ?: 0xFF7A7468), height = 6.dp)
                             Text("${(amount * 100 / d.total)}% of spending", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(top = 4.dp))
+                        }
+                        val prev = d.prevByCat[key] ?: 0L
+                        if (prev > 0) {
+                            val diff = amount - prev
+                            Text((if (diff >= 0) "+" else "−") + Money.format(kotlin.math.abs(diff), cur) + " vs last month",
+                                style = MaterialTheme.typography.bodySmall.tabular, color = if (diff > 0) sem.overspend else sem.income)
                         }
                     }
                 }

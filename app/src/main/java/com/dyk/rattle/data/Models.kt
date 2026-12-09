@@ -93,6 +93,12 @@ object DetectedStatus {
 
 data class Totals(val today: Long, val month: Long, val monthIncome: Long, val budget: Long)
 
+/** One-tap preset in Quick entry ("Tea ₹20"). */
+data class Favourite(val id: Long = 0, val label: String, val amount: Long, val category: String, val walletId: Long = 0)
+
+/** Savings goal. [deadline] = epoch day or 0. [uuid] syncs it with the sheet / PC. */
+data class Goal(val id: Long = 0, val uuid: String = "", val name: String, val target: Long, val saved: Long = 0, val deadline: Long = 0, val updated: Long = 0)
+
 /** A friend's share of an expense you paid. */
 data class Split(val id: Long = 0, val expenseUuid: String, val person: String, val amount: Long, val settled: Boolean = false, val ts: Long = 0, val note: String = "")
 
