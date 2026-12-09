@@ -1,7 +1,7 @@
 {
-  "versionCode": 13,
-  "versionName": "2.7.2",
-  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v2.7.2/Rattle_v2.7.2.apk",
-  "sha256": "0b39fe84827cc6d0ed2a183663cf6dc7878e2614a97af44b256d327c99d15bb0",
-  "releaseNotes": "One app: Rattle+ tools now open from the \u26a1 button on the main screen. Shake (or the wake word) opens a quick-add panel over any app: type the amount, pick a category, Save, or More / Edit for the full editor."
+  "versionCode": 14,
+  "versionName": "2.7.3",
+  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v2.7.3/Rattle_v2.7.3.apk",
+  "sha256": "2d9c647114d5b231f7dc74c95e61ec9928812f569feb868b4cbeead3fa44695b",
+  "releaseNotes": "Shake (or the wake word) now opens the Quick Entry screen directly over any app - no notification to tap. One-time: Rattle > \u26a1 > Shake & Voice > Allow display over other apps."
 }

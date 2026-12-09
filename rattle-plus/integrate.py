@@ -15,7 +15,7 @@ DEX = os.path.join(W, r"ext\out\dex\classes.dex")
 EXTRA = os.path.join(W, "ext", "res_add")
 flavor = sys.argv[1]
 BASE = flavor == "base"
-VERSION_CODE, VERSION_NAME = (10, "2.6.2") if BASE else (13, "2.7.2")
+VERSION_CODE, VERSION_NAME = (10, "2.6.2") if BASE else (14, "2.7.3")
 if BASE: DEX = os.path.join(W, r"ext_base\out\dex\classes.dex")
 keep_x86 = "--keep-x86" in sys.argv
 B = os.path.join(W, "build_" + flavor)

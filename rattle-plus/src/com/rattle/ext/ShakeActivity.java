@@ -36,16 +36,19 @@ public class ShakeActivity extends Base implements SensorEventListener {
         check("Shake gesture on (screen on & lock screen)", "shake_on", true);
         // quick-add panel straight after a shake / wake word (no notification tap)
         LinearLayout qs = card(root);
-        qs.addView(text("⚡ Quick-add panel", 15, TEXT, true));
+        qs.addView(text("⚡ Shake opens Quick Entry", 15, TEXT, true));
         boolean overlay = Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(this);
         if (overlay) {
-            qs.addView(text("After a shake, a panel slides up over any app: type the amount, pick a category, Save. \"More / Edit\" opens the full editor.", 12, SUB, false));
-            CheckBox on = new CheckBox(this); on.setText("Open the panel directly"); on.setTextColor(TEXT); on.setChecked(p.getBoolean("quick_sheet", true));
-            on.setOnCheckedChangeListener((b, c) -> p.edit().putBoolean("quick_sheet", c).apply());
+            qs.addView(text("✓ After a shake, the Quick Entry screen opens straight away over any app — type the amount, pick a category, Record expense. No notification to tap.", 12, SUB, false));
+            CheckBox on = new CheckBox(this); on.setText("Use the small Rattle+ panel instead"); on.setTextColor(TEXT); on.setChecked(p.getBoolean("mini_panel", false));
+            on.setOnCheckedChangeListener((b, c) -> p.edit().putBoolean("mini_panel", c).apply());
             qs.addView(on);
-            smallButton(row(qs), "Try it now", v -> QuickSheet.show(this, "gesture", null));
+            smallButton(row(qs), "Try it now", v -> {
+                if (p.getBoolean("mini_panel", false)) QuickSheet.show(this, "gesture", null);
+                else startActivity(new Intent().setClassName(getPackageName(), "com.rattle.app.QuickAddActivity").putExtra("trigger_source", "gesture").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            });
         } else {
-            qs.addView(text("Android blocks apps from opening a screen from the background, so right now a shake only shows a notification you have to tap. Allow \"Display over other apps\" and Rattle opens a quick-add panel right away instead.", 12, 0xFFE9C46A, false));
+            qs.addView(text("Android blocks apps from opening a screen from the background, so right now a shake only shows a notification you have to tap. Allow \"Display over other apps\" and a shake opens Quick Entry right away instead.", 12, 0xFFE9C46A, false));
             smallButton(row(qs), "Allow display over other apps", v -> {
                 try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + getPackageName()))); }
                 catch (Throwable t) { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION)); }

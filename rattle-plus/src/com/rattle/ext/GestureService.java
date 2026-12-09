@@ -133,12 +133,15 @@ public class GestureService extends Service implements SensorEventListener {
                 .putExtra("trigger_source", source);
         if (spoken != null && !spoken.isEmpty()) qa.putExtra("spoken_command", spoken);
         // best: our own bottom panel over the current app (works on every Android version, no tap needed)
-        if (Ext.prefs(this).getBoolean("quick_sheet", true) && QuickSheet.available(this)) { QuickSheet.show(this, source, spoken); return; }
-        boolean canDirect = Build.VERSION.SDK_INT < 29 || Settings.canDrawOverlays(this);
-        if (canDirect) { try { startActivity(qa); return; } catch (Throwable t) { Ext.log(this, t); } }
+        // optional: the small Rattle+ panel instead of the app's own Quick Entry screen
+        if (Ext.prefs(this).getBoolean("mini_panel", false) && QuickSheet.available(this)) { QuickSheet.show(this, source, spoken); return; }
+        // default: open the app's Quick Entry screen directly (no notification tap)
+        android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        boolean locked = km != null && km.isKeyguardLocked();
+        if (DirectOpen.start(this, qa) && !locked) return;   // locked: also leave the notification as a backup
         Notification.Builder b = Tick.builder(this, Ext.CH_ALERT)
                 .setContentTitle("voice_wake_word".equals(source) ? "🎙 Hey Rattle — tap to log" : "⚡ Gesture — tap to add expense")
-                .setContentText(spoken == null ? "Rattle quick add" : spoken)
+                .setContentText(spoken != null ? spoken : (DirectOpen.allowed(this) ? "Rattle quick add" : "Tip: ⚡ → Shake & Voice → allow Display over other apps to open directly"))
                 .setPriority(Notification.PRIORITY_HIGH)
                 .setTimeoutAfter(15000)
                 .setContentIntent(Ext.activityPi(this, 7302, qa));
