@@ -56,13 +56,33 @@ class GestureService : Service(), SensorEventListener {
     private var wake: WakeEngine? = null
     private var bubble: Bubble? = null
 
+    private var cpu: PowerManager.WakeLock? = null
+
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             when (i.action) {
-                Intent.ACTION_SCREEN_OFF -> { stopListening(); wake?.pause() }
-                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> { startListening(); wake?.resume() }
+                Intent.ACTION_SCREEN_OFF -> {
+                    if (Prefs.now.screenOff) {
+                        // keep the CPU awake (screen stays off) so the gesture / wake word still work in the pocket or on the desk
+                        if (cpu == null) cpu = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Rattle:listen").apply { setReferenceCounted(false) }
+                        cpu?.acquire(8 * 60 * 60 * 1000L)
+                    } else { stopListening(); wake?.pause() }
+                }
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
+                    cpu?.let { if (it.isHeld) it.release() }
+                    if (Prefs.now.shakeOn) startListening(); wake?.resume()
+                }
             }
         }
+    }
+
+    /** Opens Quick entry: over the current app, or (screen off / locked) by waking the phone. */
+    private fun openQuick(source: String, mode: String? = null) {
+        val i = Notifier.quickEntryIntent(this, source).apply { if (mode != null) putExtra("mode", mode) }
+        val pm = getSystemService(POWER_SERVICE) as PowerManager
+        val km = getSystemService(android.app.KeyguardManager::class.java)
+        if (!pm.isInteractive || km.isKeyguardLocked) Notifier.wakeLaunch(this, i)
+        else if (!DirectOpen.start(this, i)) Notifier.quickFallback(this, source)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -96,11 +116,11 @@ class GestureService : Service(), SensorEventListener {
         val micOk = goForeground()
         configure()
         val interactive = (getSystemService(POWER_SERVICE) as PowerManager).isInteractive
-        if (s.shakeOn && interactive) startListening() else if (!s.shakeOn) stopListening()
+        if (s.shakeOn && (interactive || s.screenOff)) startListening() else if (!s.shakeOn) stopListening()
         // wake word (offline). Needs the mic type above; when Android refuses it (started from background) it waits for the next app open.
         if (s.wakeOn && micOk) {
             if (wake == null) wake = try { WakeEngine(this) { onWakeWord() } } catch (_: Throwable) { null }
-            if (interactive) wake?.resume()
+            if (interactive || s.screenOff) wake?.resume()
         } else { wake?.stop(); wake = null }
         // floating button
         if (s.bubbleOn && Perms.canOverlay(this)) { if (bubble == null) bubble = Bubble(this).also { it.show() } }
@@ -111,8 +131,7 @@ class GestureService : Service(), SensorEventListener {
     private fun onWakeWord() {
         if (testing) return
         vibrate(this)
-        val i = Notifier.quickEntryIntent(this, Source.VOICE).putExtra("mode", "voice")
-        if (!DirectOpen.start(this, i)) Notifier.quickFallback(this, Source.VOICE)
+        openQuick(Source.VOICE, "voice")
     }
 
     private fun configure() {
@@ -154,14 +173,14 @@ class GestureService : Service(), SensorEventListener {
     private fun triggered() {
         if (testing || !Prefs.now.shakeOn) return
         if (Prefs.now.shakeVibrate) vibrate(this)
-        val i = Notifier.quickEntryIntent(this, Source.SHAKE)
-        if (!DirectOpen.start(this, i)) Notifier.quickFallback(this, Source.SHAKE)
+        openQuick(Source.SHAKE)
     }
 
     override fun onDestroy() {
         stopListening()
         wake?.stop(); wake = null
         bubble?.hide(); bubble = null
+        cpu?.let { if (it.isHeld) it.release() }
         try { unregisterReceiver(screen) } catch (_: Exception) {}
         super.onDestroy()
     }

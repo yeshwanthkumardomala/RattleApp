@@ -76,6 +76,22 @@ object Notifier {
         c.getSystemService(NotificationManager::class.java).notify(ID_QUICK, n)
     }
 
+    /** Screen off or locked: a full-screen notification turns the screen on and opens Quick entry over the lock screen. */
+    fun wakeLaunch(c: Context, i: Intent) {
+        val pi = pi(c, 15, i)
+        val n = Notification.Builder(c, CH_QUICK)
+            .setSmallIcon(R.drawable.ic_notif)
+            .setContentTitle("Add an expense")
+            .setContentText("Tap to open Quick entry")
+            .setCategory(Notification.CATEGORY_CALL)
+            .setFullScreenIntent(pi, true)
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .setTimeoutAfter(30_000)
+            .build()
+        c.getSystemService(NotificationManager::class.java).notify(ID_QUICK, n)
+    }
+
     fun detected(c: Context, d: Detected) {
         if (!Perms.canNotify(c)) return
         val cur = Prefs.now.currency

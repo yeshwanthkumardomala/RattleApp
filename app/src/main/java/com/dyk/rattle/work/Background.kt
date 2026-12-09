@@ -58,6 +58,7 @@ class DailyWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
     override suspend fun doWork(): Result {
         Prefs.init(applicationContext); Repo.init(applicationContext)
         Alerts.reminders(applicationContext)
+        if (Prefs.now.sheetsOn && Prefs.now.sheetsUrl.isNotBlank()) com.dyk.rattle.sync.Sheets.sync()
         val today = LocalDate.now(Periods.zone)
         val last = YearMonth.from(today).minusMonths(1)
         if (Prefs.now.autoReport && today.dayOfMonth <= 3 && Prefs.now.lastAutoReport != last.toString() && Repo.sum(Periods.month(last)) > 0) {

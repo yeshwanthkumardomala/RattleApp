@@ -36,7 +36,44 @@ object Repo {
     internal fun raw(): SQLiteDatabase = sql
 
     /** Tell all screens (and the widget) that data changed outside the normal save paths. */
-    fun changed() = bump(sheets = true)
+    fun changed(fromSync: Boolean = false) = bump(sheets = !fromSync)
+
+    /**
+     * Applies an entry that came from the Google Sheet / PC app. Newer edits win (by updated time).
+     * Category and wallet arrive as names and are matched (a new category is created if needed).
+     * Stored as already-synced, so it isn't sent back. Returns true when something changed.
+     */
+    fun applyRemote(uuid: String, ts: Long, amount: Long, category: String, wallet: String, note: String, kind: String, trip: String, updated: Long): Boolean {
+        if (uuid.isBlank() || amount <= 0) return false
+        val cur = sql.rawQuery("SELECT id, updated_at FROM expenses WHERE uuid=?", arrayOf(uuid)).use { if (it.moveToFirst()) it.getLong(0) to it.getLong(1) else null }
+        if (cur != null && cur.second >= updated) return false
+        val cats = categories(includeHidden = true)
+        val k = when {
+            kind == Kind.TRANSFER -> "TRANSFER"
+            else -> cats.firstOrNull { it.label.equals(category.trim(), true) || it.key.equals(category.trim(), true) }?.key
+                ?: if (category.isBlank()) "OTHER" else addCategory(category.trim(), com.dyk.rattle.core.Categories.PALETTE[(category.hashCode() and 0x7fffffff) % com.dyk.rattle.core.Categories.PALETTE.size])
+        }
+        val ws = wallets(true)
+        val from = wallet.substringBefore(" → ").trim()
+        val to = wallet.substringAfter(" → ", "").trim()
+        val wId = ws.firstOrNull { it.name.equals(from, true) }?.id ?: defaultWalletId()
+        val toId = if (kind == Kind.TRANSFER) ws.firstOrNull { it.name.equals(to, true) }?.id ?: 0 else 0
+        val v = ContentValues().apply {
+            put("uuid", uuid); put("amount", amount); put("category", k); put("wallet_id", wId); put("note", note.trim())
+            put("ts", if (ts > 0) ts else System.currentTimeMillis()); put("kind", if (kind in listOf(Kind.EXPENSE, Kind.INCOME, Kind.TRANSFER)) kind else Kind.EXPENSE)
+            put("trip", trip.trim()); put("to_wallet_id", toId); put("updated_at", updated); put("synced", 1)
+        }
+        if (cur != null) sql.update("expenses", v, "id=?", arrayOf(cur.first.toString()))
+        else { v.put("source", "PC"); v.put("created_at", updated); sql.insert("expenses", null, v) }
+        return true
+    }
+
+    /** An entry deleted on the PC / in the sheet. */
+    fun deleteRemote(uuid: String): Boolean {
+        val n = sql.delete("expenses", "uuid=?", arrayOf(uuid))
+        sql.delete("splits", "expense_uuid=?", arrayOf(uuid))
+        return n > 0
+    }
 
     /** Called after every change (widget refresh, alerts). */
     var onChanged: (() -> Unit)? = null

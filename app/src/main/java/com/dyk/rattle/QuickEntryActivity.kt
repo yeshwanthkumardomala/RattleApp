@@ -56,6 +56,7 @@ class QuickEntryActivity : ComponentActivity() {
         Prefs.init(this); Repo.init(this)
         (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).requestDismissKeyguard(this, null)
         val source = intent.getStringExtra("source") ?: Source.MANUAL
+        getSystemService(android.app.NotificationManager::class.java).cancel(com.dyk.rattle.capture.Notifier.ID_QUICK)
         val text = intent.getStringExtra("text")
         // a shared bank SMS / UPI message reads best with the payment parser; plain text ("120 lunch") with QuickParse
         val payment = text?.let { com.dyk.rattle.core.PaymentParser.parse("", it) }

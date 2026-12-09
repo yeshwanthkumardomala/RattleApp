@@ -75,6 +75,7 @@ class MainActivity : FragmentActivity() {
         if (Lock.needed(this)) { locked = true; unlock() } else locked = false
         GestureService.sync(this) // the service may have been stopped by the system; the app is in front now, so it may start
         Sheets.schedule()
+        Sheets.pullSoon() // bring in entries added on the PC
         if (Prefs.now.autoUpdate) kotlin.concurrent.thread { Updater.check() }
     }
 

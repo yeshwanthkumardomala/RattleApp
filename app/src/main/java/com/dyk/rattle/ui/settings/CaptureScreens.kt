@@ -106,6 +106,8 @@ fun CaptureScreen(onBack: () -> Unit) {
     val listener = remember(tick) { Perms.listenerOn(ctx) }
     val gyro = remember { Perms.hasGyro(ctx) }
     var smsDenied by remember { mutableStateOf(false) }
+    var restrictedHelp by remember { mutableStateOf(false) }
+    if (restrictedHelp) RestrictedHelp(onOpenSetting = { restrictedHelp = false; Perms.open(ctx, Perms.overlayIntent(ctx)) }, onDismiss = { restrictedHelp = false })
 
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
     val smsPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -127,7 +129,7 @@ fun CaptureScreen(onBack: () -> Unit) {
             AnimatedVisibility(s.shakeOn) {
                 Column {
                     Divider()
-                    Requirement("Open over other apps", "Needed to open Quick entry straight away, without a notification", overlay, "Allow") { Perms.open(ctx, Perms.overlayIntent(ctx)) }
+                    Requirement("Open over other apps", "Needed to pop Quick entry up straight away instead of a notification", overlay, "Allow") { restrictedHelp = true }
                     Divider()
                     Requirement("Battery: no restrictions", "Stops the phone from pausing the shake listener", battery, "Allow") { Perms.open(ctx, Perms.batteryIntent(ctx)) }
                     if (Build.VERSION.SDK_INT >= 33) {
@@ -176,6 +178,9 @@ fun CaptureScreen(onBack: () -> Unit) {
                         else "For Motorola phones that use \"chop twice\" for the torch")
                     Divider()
                     SwitchRow("Vibrate when it opens", s.shakeVibrate, { Prefs.edit { putBoolean("shake_vibrate", it) } })
+                    Divider()
+                    SwitchRow("Also when the screen is off", s.screenOff, { Prefs.edit { putBoolean("screen_off", it) }; restartService() },
+                        "Flick (or say the wake word) with the phone locked: the screen wakes straight into Quick entry. Uses more battery.")
                 }
                 ShakeTester(s.shakeStyle, s.shakeSensitivity, s.avoidMotoChop)
                 if (Build.VERSION.SDK_INT >= 33) {
@@ -267,7 +272,7 @@ private fun ShakeTester(style: Int, sensitivity: Int, avoidMotoChop: Boolean) {
     }
 }
 
-// ===================================================================== Google Sheets
+// ===================================================================== Google Sheets + PC app
 
 @Composable
 fun SheetsScreen(onBack: () -> Unit, snack: (String) -> Unit) {
@@ -279,24 +284,36 @@ fun SheetsScreen(onBack: () -> Unit, snack: (String) -> Unit) {
     var syncing by remember { mutableStateOf(false) }
     val pending by remember { Repo.live { unsyncedCount() } }.collectAsState(initial = 0)
     val scope = rememberCoroutineScope()
+    val id = remember { Sheets.rattleId() }
     val valid = url.trim().startsWith("https://script.google.com/") && url.contains("/exec")
     val urlError = url.isNotBlank() && !valid
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val connected = s.sheetsOn && s.sheetsUrl.isNotBlank()
 
-    SubPage("Google Sheets", onBack) {
-        Hint("Rattle can copy every entry to your own Google Sheet. Adding, editing and deleting in Rattle update the same row in the sheet.")
-        Group("1. Set up the sheet (once)") {
-            Column(Modifier.padding(Space.l), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(
-                    "Open a new Google Sheet → Extensions → Apps Script.",
-                    "Paste the Rattle script, then Deploy → New deployment → Web app.",
-                    "Execute as: Me. Who has access: Anyone. Deploy and copy the Web app URL.",
-                ).forEachIndexed { i, t -> Text("${i + 1}.  $t", style = MaterialTheme.typography.bodyMedium) }
-                TextButton(onClick = {
-                    Perms.open(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/yeshwanthkumardomala/RattleApp/blob/v2.7/google_sheets_code.js")))
-                }) { Text("Get the Rattle script") }
+    SubPage("Google Sheets & PC", onBack) {
+        Hint("Keep your ledger in your own Google Sheet and use Rattle on your PC. Changes go both ways. One Rattle ID links your phone, the sheet and the PC.")
+        Group("Your Rattle ID") {
+            Column(Modifier.padding(Space.l)) {
+                Text(id, style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum", letterSpacing = androidx.compose.ui.unit.TextUnit(2f, androidx.compose.ui.unit.TextUnitType.Sp)))
+                Text("You'll type this on your PC. Keep it private, like a password.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.size(Space.s))
+                SecondaryButton("Copy ID", { clipboard.setText(androidx.compose.ui.text.AnnotatedString(id)); snack("Rattle ID copied") }, Modifier.fillMaxWidth())
             }
         }
-        Group("2. Connect") {
+        if (!connected) Group("Set up (once, about 5 minutes)") {
+            Column(Modifier.padding(Space.l), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("1.  Send the setup script to your PC (email or WhatsApp Web). Your Rattle ID is already inside it.", style = MaterialTheme.typography.bodyMedium)
+                SecondaryButton("Send setup script to PC", {
+                    val f = java.io.File(java.io.File(ctx.cacheDir, "exports").apply { mkdirs() }, "Rattle_sheet_script.txt")
+                    f.writeText(Sheets.script(ctx))
+                    com.dyk.rattle.reports.Reports.share(ctx, f, "text/plain", "Rattle – Google Sheets script")
+                }, Modifier.fillMaxWidth())
+                Text("2.  On the PC open sheets.new → Extensions → Apps Script. Delete what's there, paste the script, Save.", style = MaterialTheme.typography.bodyMedium)
+                Text("3.  Deploy → New deployment → Web app. Execute as: Me. Who has access: Anyone. Deploy and copy the Web app URL.", style = MaterialTheme.typography.bodyMedium)
+                Text("4.  Paste that URL below and tap Connect.", style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        Group(if (connected) "Connection" else "Connect") {
             Column(Modifier.padding(Space.l)) {
                 OutlinedTextField(
                     value = url, onValueChange = { url = it.trim(); result = null }, label = { Text("Web app URL") },
@@ -306,30 +323,42 @@ fun SheetsScreen(onBack: () -> Unit, snack: (String) -> Unit) {
                     modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
                 )
                 Spacer(Modifier.size(Space.s))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SecondaryButton(if (testing) "Testing…" else "Test connection", {
-                        testing = true; result = null
-                        scope.launch {
-                            val r = withContext(Dispatchers.IO) { Sheets.test(url.trim()) }
-                            testing = false
-                            result = r.fold({ true to "Connected to your sheet" }, { false to (it.message ?: "Couldn't connect") })
-                            if (r.isSuccess) Prefs.edit { putString("sheets_url", url.trim()) }
+                PrimaryButton(if (testing) "Connecting…" else if (connected) "Check connection" else "Connect", {
+                    testing = true; result = null
+                    scope.launch {
+                        val r = withContext(Dispatchers.IO) { Sheets.test(url.trim()) }
+                        testing = false
+                        result = r.fold({ true to "Connected to your sheet" }, { false to (it.message ?: "Couldn't connect") })
+                        if (r.isSuccess) {
+                            Prefs.edit { putString("sheets_url", url.trim()); putBoolean("sheets_on", true); putLong("sheets_last_pull", 0) }
+                            syncing = true
+                            val sr = withContext(Dispatchers.IO) { Sheets.sync() }
+                            syncing = false
+                            sr.onSuccess { (a, b) -> snack("Synced · sent $a, received $b") }
                         }
-                    }, enabled = valid && !testing)
-                    if (testing) { Spacer(Modifier.width(Space.m)); CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
-                }
+                    }
+                }, Modifier.fillMaxWidth(), enabled = valid && !testing)
                 result?.let { (ok, msg) ->
                     Text(msg, style = MaterialTheme.typography.bodyMedium, color = if (ok) LocalSemantic.current.income else MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(top = Space.s))
                 }
             }
-            Divider()
-            SwitchRow("Sync to this sheet", s.sheetsOn && s.sheetsUrl.isNotBlank(), { on ->
-                if (on && valid) Prefs.edit { putString("sheets_url", url.trim()); putBoolean("sheets_on", true) } else Prefs.edit { putBoolean("sheets_on", false) }
-                if (on) Sheets.schedule()
-            }, if (!valid) "Enter a valid URL first" else null, enabled = valid)
+            if (connected) {
+                Divider()
+                SwitchRow("Sync with this sheet", s.sheetsOn, { on -> Prefs.edit { putBoolean("sheets_on", on) }; if (on) Sheets.pullSoon() })
+            }
         }
-        if (s.sheetsOn && s.sheetsUrl.isNotBlank()) {
+        if (connected) {
+            Group("PC app") {
+                Column(Modifier.padding(Space.l), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Open your Web app URL in any browser on your PC and enter your Rattle ID. You can see, add, edit and delete entries there. Your phone picks up PC changes whenever you open Rattle.",
+                        style = MaterialTheme.typography.bodyMedium)
+                    SecondaryButton("Send PC link", {
+                        ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(android.content.Intent.EXTRA_TEXT, "Rattle on PC: ${s.sheetsUrl}"), "Send the PC link").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }, Modifier.fillMaxWidth())
+                }
+            }
             Group("Status") {
                 Column(Modifier.padding(Space.l)) {
                     Text(
@@ -341,19 +370,56 @@ fun SheetsScreen(onBack: () -> Unit, snack: (String) -> Unit) {
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (s.sheetsLastError.isNotBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                     )
-                    Text(if (pending == 0) "Everything is up to date" else "$pending ${if (pending == 1) "change" else "changes"} waiting to send",
+                    Text(if (pending == 0) "Everything from this phone is in the sheet" else "$pending ${if (pending == 1) "change" else "changes"} waiting to send",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.size(Space.m))
                     PrimaryButton(if (syncing) "Syncing…" else "Sync now", {
                         syncing = true
                         scope.launch {
-                            val r = withContext(Dispatchers.IO) { Sheets.pushAll() }
+                            val r = withContext(Dispatchers.IO) { Sheets.sync() }
                             syncing = false
-                            snack(r.fold({ if (it == 0) "Already up to date" else "Sent $it ${if (it == 1) "change" else "changes"}" }, { "Sync failed: ${it.message}" }))
+                            snack(r.fold({ (a, b) -> if (a + b == 0) "Already up to date" else "Sent $a, received $b" }, { "Sync failed: ${it.message}" }))
                         }
                     }, Modifier.fillMaxWidth(), enabled = !syncing, icon = Icons.Rounded.Sync)
+                    Spacer(Modifier.size(Space.s))
+                    TextButton(onClick = {
+                        val f = java.io.File(java.io.File(ctx.cacheDir, "exports").apply { mkdirs() }, "Rattle_sheet_script.txt")
+                        f.writeText(Sheets.script(ctx))
+                        com.dyk.rattle.reports.Reports.share(ctx, f, "text/plain", "Rattle – Google Sheets script")
+                    }) { Text("Send the latest script (after an update)") }
                 }
             }
         }
     }
+}
+
+/**
+ * Android 13+ blocks "Display over other apps", notification access and SMS for apps installed from an APK file
+ * ("App was denied access") until the owner allows restricted settings once. This explains exactly how.
+ */
+@Composable
+fun RestrictedHelp(onOpenSetting: () -> Unit, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Allow Rattle to pop up") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("If Android says \"App was denied access\" (restricted setting), do this once:", style = MaterialTheme.typography.bodyMedium)
+                listOf(
+                    "Tap Open app info below.",
+                    "Tap ⋮ (top right) → Allow restricted settings, and confirm with your PIN or fingerprint.",
+                    "Come back here and tap Open setting, then turn Rattle on.",
+                ).forEachIndexed { i, t -> Text("${i + 1}.  $t", style = MaterialTheme.typography.bodyMedium) }
+                Text("If you don't see ⋮ yet, tap Open setting once first (Android shows the block), then come back to app info.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { TextButton(onClick = onOpenSetting) { Text("Open setting") } },
+        dismissButton = {
+            TextButton(onClick = {
+                Perms.open(ctx, Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName)))
+            }) { Text("Open app info") }
+        },
+    )
 }

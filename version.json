@@ -1,7 +1,7 @@
 {
-  "versionCode": 100,
-  "versionName": "3.0.0",
-  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.0.0/Rattle_v3.0.0.apk",
-  "sha256": "3cccdce9120aabb49cefa689d00667f91c1bacb9e237d93e46d3667c24375f5d",
-  "releaseNotes": "Rattle 3: rebuilt from scratch with a new design, Plan tab (bills, splits, trips), reports, encrypted backup and more."
+  "versionCode": 101,
+  "versionName": "3.1.0",
+  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.1.0/Rattle_v3.1.0.apk",
+  "sha256": "b7a8dccec2a946858d8e62e4b47a8d70f16b31a3218cd33e8acb85ffc612311f",
+  "releaseNotes": "PC app + two-way Google Sheets sync with one Rattle ID. Shake / wake word can wake the phone into Quick entry. Help for Android's restricted-settings block."
 }

@@ -47,6 +47,9 @@ object Prefs {
         wakeOn = sp.getBoolean("wake_on", false),
         autoUpdate = sp.getBoolean("auto_update", true),
         backupReminder = sp.getLong("last_backup", 0),
+        rattleId = sp.getString("rattle_id", "")!!,
+        sheetsLastPull = sp.getLong("sheets_last_pull", 0),
+        screenOff = sp.getBoolean("screen_off", false),
     )
 
     fun edit(block: SharedPreferences.Editor.() -> Unit) {
@@ -85,4 +88,7 @@ data class Settings(
     val wakeOn: Boolean = false,
     val autoUpdate: Boolean = true,
     val backupReminder: Long = 0,    // last backup time
+    val rattleId: String = "",       // shared key between this phone, the Google Sheet and the PC app
+    val sheetsLastPull: Long = 0,
+    val screenOff: Boolean = false,  // shake / wake word also with the screen off (wakes the phone)
 )
