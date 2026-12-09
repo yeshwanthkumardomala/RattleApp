@@ -118,6 +118,22 @@ public class Tests {
         long[] r = Report.monthRange(2026, 1);
         check("Feb 2026 has 28 days", Report.daysIn(2026, 1) == 28 && r[1] - r[0] == 28L * 24 * 3600 * 1000);
 
+        // ---- v2.7.4: Quick Entry sums ----
+        check("eval 50+20", QuickEntryActivity.eval("50+20") == 70);
+        check("eval 120-15.5", QuickEntryActivity.eval("120-15.5") == 104.5);
+        check("eval 2*35+10", QuickEntryActivity.eval("2*35+10") == 80);
+        check("eval 1,250", QuickEntryActivity.eval("1,250") == 1250);
+        check("eval garbage", QuickEntryActivity.eval("abc") == 0 && QuickEntryActivity.eval("") == 0 && QuickEntryActivity.eval("10/0") == 0);
+
+        // ---- v2.7.4: old CSV export is formula-safe ----
+        java.util.List<Object> rows = new java.util.ArrayList<>();
+        rows.add(new Row(new Exp(7, 1765000000000L, "FOOD", 99.5, "=HYPERLINK(\"x\")", false), new W("+Cash")));
+        String csv = LegacyCsv.generate(rows, "₹");
+        check("csv header kept", csv.startsWith("ID,Date,Time,Category,Wallet,Amount,Currency,Note,IsSynced\n"));
+        check("csv note neutralised", csv.contains("\"'=HYPERLINK(\"\"x\"\")\""));
+        check("csv wallet neutralised", csv.contains("\"'+Cash\""));
+        check("csv id/amount/synced", csv.contains("\n7,") && csv.contains(",99.5,") && csv.trim().endsWith("false"));
+
         System.out.println("PASS " + pass + " / FAIL " + fail);
         if (fail > 0) System.exit(1);
     }
@@ -131,4 +147,13 @@ public class Tests {
         java.lang.reflect.Method m = k.getDeclaredMethod("sha256", byte[].class, byte[].class, int.class, int.class); m.setAccessible(true);
         return (byte[]) m.invoke(null, pw, salt, Crypto.ITER, 32);
     }
+
+    public static class Exp {
+        final long id, ts; final String cat, note; final double amt; final boolean synced;
+        Exp(long id, long ts, String cat, double amt, String note, boolean synced) { this.id = id; this.ts = ts; this.cat = cat; this.amt = amt; this.note = note; this.synced = synced; }
+        public long getId() { return id; } public long getTimestamp() { return ts; } public String getCategory() { return cat; }
+        public double getAmount() { return amt; } public String getNote() { return note; } public boolean isSynced() { return synced; }
+    }
+    public static class W { final String n; W(String n) { this.n = n; } public String getName() { return n; } }
+    public static class Row { final Exp e; final W w; Row(Exp e, W w) { this.e = e; this.w = w; } public Exp getExpense() { return e; } public W getWallet() { return w; } }
 }

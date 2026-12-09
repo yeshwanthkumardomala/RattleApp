@@ -19,6 +19,9 @@
  *    the URL into Rattle as:  https://script.google.com/.../exec?key=YOUR_SECRET
  *    Without it, anyone who learns the URL can write rows into your sheet.
  * 10. In Rattle App on your phone: Open Settings -> Google Sheets Sync -> Paste URL.
+ *
+ * UPDATING an existing script (keeps the same URL): paste this code, then
+ * Deploy -> Manage deployments -> pencil (Edit) -> Version: 'New version' -> Deploy.
  * 
  * ==============================================================================
  */
@@ -69,6 +72,19 @@ function doPost(e) {
     var rawData = e.postData.contents;
     var data = JSON.parse(rawData);
     var entriesAdded = 0;
+
+    // v2.7.4: edits and deletes of past entries from Rattle (row matched by Transaction ID)
+    if ((data.action === "upsert" || data.action === "delete") && data.id !== undefined && data.id !== null && data.id !== "") {
+      var sh = getOrCreateExpensesSheet();
+      var row = findRowById_(sh, data.id);
+      if (data.action === "delete") {
+        if (row > 0) sh.deleteRow(row);
+        return json_({ status: "success", message: row > 0 ? "Deleted" : "Not found", count: row > 0 ? 1 : 0 });
+      }
+      if (row > 0) sh.getRange(row, 1, 1, 7).setValues([expenseRow_(data)]);
+      else sh.appendRow(expenseRow_(data));
+      return json_({ status: "success", message: row > 0 ? "Updated" : "Added", count: 1 });
+    }
 
     if (data.expenses && Array.isArray(data.expenses)) {
       var expenseSheet = getOrCreateExpensesSheet();
@@ -126,6 +142,28 @@ function appendExpenseRow(sheet, item) {
   var id = item.id ? safe_(item.id) : "";
 
   sheet.appendRow([formattedDate, formattedTime, amount, category, wallet, note, id]);
+}
+
+// Same columns as appendExpenseRow, as an array (used to update a row in place).
+function expenseRow_(item) {
+  var parsedDate = new Date(item.date || item.createdAt || new Date().toISOString());
+  if (isNaN(parsedDate.getTime())) parsedDate = new Date();
+  var tz = Session.getScriptTimeZone();
+  return [Utilities.formatDate(parsedDate, tz, "yyyy-MM-dd"), Utilities.formatDate(parsedDate, tz, "HH:mm:ss"),
+          parseFloat(item.amount) || 0.0, safe_(item.category || "General"), safe_(item.walletName || item.wallet || "Cash"),
+          safe_(item.note || ""), item.id ? safe_(item.id) : ""];
+}
+
+// Row number (2..n) whose Transaction ID (column G) equals id, or -1.
+function findRowById_(sheet, id) {
+  var last = sheet.getLastRow();
+  if (last < 2) return -1;
+  var want = String(id).replace(/^'/, "");
+  var vals = sheet.getRange(2, 7, last - 1, 1).getValues();
+  for (var i = vals.length - 1; i >= 0; i--) {
+    if (String(vals[i][0]).replace(/^'/, "") === want) return i + 2;
+  }
+  return -1;
 }
 
 function appendJournalRow(sheet, item) {

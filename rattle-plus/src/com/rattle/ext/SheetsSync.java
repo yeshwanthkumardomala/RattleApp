@@ -38,6 +38,11 @@ public final class SheetsSync {
         return null;
     }
 
+    /** Called from the original app's Sheets sync (smali hook): adds the entry's ID so later edits/deletes find the row. */
+    public static void addId(JSONObject j, Object entity) {
+        try { j.put("id", entity.getClass().getMethod("getId").invoke(entity)); } catch (Throwable ignored) {}
+    }
+
     public static void push(Context c, Db.Expense e, boolean delete) {
         String u = url(c);
         if (u == null || u.isEmpty() || !Ext.prefs(c).getBoolean("sheets_edit_sync", true)) return;

@@ -50,6 +50,37 @@ public final class Ext {
         dirty = true;
         prefs(c).edit().putLong("last_change", System.currentTimeMillis()).apply();
         Widget.refresh(c);
+        roomRefresh(c);
+    }
+
+    /**
+     * Our writes use a separate SQLite connection, so the app's Room screens (main ledger) would not see them
+     * until restart. Touch the table through Room's own connection inside a Room transaction: that marks
+     * "expenses"/"wallets" changed and Room re-runs its live queries.
+     */
+    static void roomRefresh(Context c) {
+        new Thread(() -> {
+            try {
+                Class<?> ad = Class.forName("com.rattle.app.data.local.AppDatabase");
+                Object comp = ad.getField("Companion").get(null);
+                Object db = comp.getClass().getMethod("getDatabase", Context.class).invoke(comp, c.getApplicationContext());
+                Class<?> rd = Class.forName("androidx.room.RoomDatabase");
+                Object helper = rd.getMethod("getOpenHelper").invoke(db);
+                Class<?> sdb = Class.forName("C1.a");
+                Object w = null;
+                for (java.lang.reflect.Method m : helper.getClass().getMethods())
+                    if (m.getParameterTypes().length == 0 && sdb.isAssignableFrom(m.getReturnType())) { w = m.invoke(helper); break; }
+                if (w == null) return;
+                final Object wdb = w;
+                final java.lang.reflect.Method exec = sdb.getMethod("l", String.class); // execSQL
+                rd.getMethod("runInTransaction", Runnable.class).invoke(db, (Runnable) () -> {
+                    try {
+                        exec.invoke(wdb, "UPDATE expenses SET id = id WHERE id = (SELECT MAX(id) FROM expenses)");
+                        exec.invoke(wdb, "UPDATE wallets SET id = id WHERE id = (SELECT MIN(id) FROM wallets)");
+                    } catch (Throwable ignored) {}
+                });
+            } catch (Throwable t) { /* app layout changed: screens refresh on next open */ }
+        }).start();
     }
 
     static void channels(Context c) {

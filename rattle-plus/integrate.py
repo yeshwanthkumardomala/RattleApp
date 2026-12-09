@@ -15,7 +15,7 @@ DEX = os.path.join(W, r"ext\out\dex\classes.dex")
 EXTRA = os.path.join(W, "ext", "res_add")
 flavor = sys.argv[1]
 BASE = flavor == "base"
-VERSION_CODE, VERSION_NAME = (10, "2.6.2") if BASE else (14, "2.7.3")
+VERSION_CODE, VERSION_NAME = (10, "2.6.2") if BASE else (15, "2.7.4")
 if BASE: DEX = os.path.join(W, r"ext_base\out\dex\classes.dex")
 keep_x86 = "--keep-x86" in sys.argv
 B = os.path.join(W, "build_" + flavor)
@@ -154,6 +154,27 @@ else:
     """ + s[j:]
     wr(p, s)
 
+    # 3b) Sheets: send the entry ID with every new row, so edits/deletes from Rattle+ update that row
+    p = sm("com", "rattle", "app", "sync", "GoogleSheetsSyncManager.smali")
+    s = rd(p)
+    k = '    const-string p3, "currency"\n'
+    assert s.count(k) == 1
+    s = s.replace(k, '    invoke-static {v4, p2}, Lcom/rattle/ext/SheetsSync;->addId(Lorg/json/JSONObject;Ljava/lang/Object;)V\n\n' + k)
+    wr(p, s)
+
+    # 3c) old CSV export: formula-injection safe cells (note "=..." no longer runs in Excel)
+    replace_method_body(sm("com", "rattle", "app", "util", "ExportImportHelper.smali"),
+                        ".method public final generateCsv(Ljava/util/List;Ljava/lang/String;)Ljava/lang/String;",
+                        "    .locals 1\n    invoke-static {p1, p2}, Lcom/rattle/ext/LegacyCsv;->generate(Ljava/util/List;Ljava/lang/String;)Ljava/lang/String;\n    move-result-object v0\n    return-object v0")
+
+    # 3d) the app's own Quick Add screen -> new Quick Entry popup (tile, widget, notification, shortcuts)
+    p = sm("com", "rattle", "app", "QuickAddActivity.smali")
+    s = rd(p)
+    k = "    invoke-super {p0, p1}, Landroidx/activity/ComponentActivity;->onCreate(Landroid/os/Bundle;)V\n"
+    assert s.count(k) == 1
+    s = s.replace(k, k + "\n    invoke-static {p0}, Lcom/rattle/ext/QuickEntryActivity;->redirect(Landroid/app/Activity;)Z\n    move-result v0\n    if-eqz v0, :rattle_qe_keep\n    return-void\n    :rattle_qe_keep\n")
+    wr(p, s)
+
     # 4) privacy: the app's logger printed SMS/HTTP details to logcat -> silence it
     p = sm("Y2", "a.smali")
     for sig in [".method public static a(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V",
@@ -231,6 +252,8 @@ else:
                     <category android:name="android.intent.category.DEFAULT"/>
                 </intent-filter>
             </activity>''' % T)
+    # new Quick Entry popup (see-through, smart category, More/Edit, today's total)
+    comp.append('''        <activity android:exported="false" android:label="Quick Entry" android:name="com.rattle.ext.QuickEntryActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="com.rattle.quickentry" android:launchMode="singleTop" android:showWhenLocked="true" android:turnScreenOn="true" android:windowSoftInputMode="stateAlwaysVisible|adjustResize"/>''')
     comp.append('''        <activity android:exported="true" android:label="Rattle" android:name="com.rattle.ext.LinkActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:noHistory="false">
                 <intent-filter>
                     <action android:name="android.intent.action.VIEW"/>
@@ -302,6 +325,12 @@ else:
     if flavor == "play" or not keep_x86:
         pass  # libs filtered after build
 # ---------------- build ----------------
+# size trim: store native libs compressed (extractNativeLibs=true) -> APK download ~10 MB smaller
+SMALL_LIBS = flavor == "full"
+if SMALL_LIBS:
+    m = os.path.join(B, "AndroidManifest.xml"); t = open(m, encoding="utf-8").read()
+    assert t.count('android:extractNativeLibs="false"') == 1
+    open(m, "w", encoding="utf-8", newline="\n").write(t.replace('android:extractNativeLibs="false"', 'android:extractNativeLibs="true"'))
 unsigned = os.path.join(W, "Rattle_%s_unsigned.apk" % flavor)
 r = subprocess.run([JAVA, "-jar", APKTOOL, "b", "-f", B, "-o", unsigned], capture_output=True, text=True)
 if r.returncode != 0:
@@ -320,6 +349,8 @@ with zipfile.ZipFile(final_unsigned, "w") as zout:
         if not keep_x86 and it.filename.startswith(("lib/x86_64/", "lib/x86/")):
             continue
         data = zin.read(it.filename)
+        if SMALL_LIBS and it.filename.startswith("lib/") and it.filename.endswith(".so"):
+            it.compress_type = zipfile.ZIP_DEFLATED   # ~45% smaller download; Android unpacks them at install
         zout.writestr(it, data)
     for d in extra_dex:
         zi = zipfile.ZipInfo("classes%d.dex" % n, date_time=(2026, 12, 8, 0, 0, 0))

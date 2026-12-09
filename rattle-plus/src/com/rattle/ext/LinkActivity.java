@@ -56,7 +56,7 @@ public class LinkActivity extends Activity {
     }
 
     void quickAdd(String src, String spoken) {
-        Intent q = new Intent().setClassName(getPackageName(), "com.rattle.app.QuickAddActivity")
+        Intent q = new Intent(this, QuickEntryActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("trigger_source", src);
         if (spoken != null) q.putExtra("spoken_command", spoken);
         startActivity(q);

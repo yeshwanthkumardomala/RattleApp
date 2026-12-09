@@ -45,7 +45,7 @@ public class ShakeActivity extends Base implements SensorEventListener {
             qs.addView(on);
             smallButton(row(qs), "Try it now", v -> {
                 if (p.getBoolean("mini_panel", false)) QuickSheet.show(this, "gesture", null);
-                else startActivity(new Intent().setClassName(getPackageName(), "com.rattle.app.QuickAddActivity").putExtra("trigger_source", "gesture").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                else startActivity(new Intent(this, QuickEntryActivity.class).putExtra("trigger_source", "gesture").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             });
         } else {
             qs.addView(text("Android blocks apps from opening a screen from the background, so right now a shake only shows a notification you have to tap. Allow \"Display over other apps\" and a shake opens Quick Entry right away instead.", 12, 0xFFE9C46A, false));

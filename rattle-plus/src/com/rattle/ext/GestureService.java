@@ -128,7 +128,7 @@ public class GestureService extends Service implements SensorEventListener {
     void triggered(String source, String spoken) {
         vibrate(this);
         if (Ext.prefs(this).getBoolean("edge_light", true)) EdgeLight.flash(this);
-        Intent qa = new Intent().setClassName(getPackageName(), "com.rattle.app.QuickAddActivity")
+        Intent qa = new Intent(this, QuickEntryActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .putExtra("trigger_source", source);
         if (spoken != null && !spoken.isEmpty()) qa.putExtra("spoken_command", spoken);
