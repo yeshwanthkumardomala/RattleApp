@@ -113,11 +113,15 @@ class Db(context: Context) : SQLiteOpenHelper(context, "rattle3.db", null, VERSI
                     created_at INTEGER NOT NULL)"""
             )
         }
+        if (from < 4) {
+            // the other person's entries in a shared ledger (kept apart from your own, so your totals never change)
+            db.execSQL("CREATE TABLE IF NOT EXISTS partner_expenses(uuid TEXT PRIMARY KEY, person TEXT NOT NULL, amount INTEGER NOT NULL, category TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', ts INTEGER NOT NULL, kind TEXT NOT NULL DEFAULT 'EXPENSE', updated INTEGER NOT NULL DEFAULT 0)")
+        }
         if (from < 3) {
             db.execSQL("CREATE TABLE favourites(id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL, amount INTEGER NOT NULL, category TEXT NOT NULL, wallet_id INTEGER NOT NULL DEFAULT 0, sort INTEGER NOT NULL DEFAULT 0)")
             db.execSQL("CREATE TABLE goals(id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT NOT NULL UNIQUE, name TEXT NOT NULL, target INTEGER NOT NULL, saved INTEGER NOT NULL DEFAULT 0, deadline INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL, synced INTEGER NOT NULL DEFAULT 0)")
         }
     }
 
-    companion object { const val VERSION = 3 }
+    companion object { const val VERSION = 4 }
 }

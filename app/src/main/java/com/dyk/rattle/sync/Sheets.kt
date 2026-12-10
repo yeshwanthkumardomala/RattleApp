@@ -100,6 +100,16 @@ object Sheets {
         var got = 0
         if (items != null) for (i in 0 until items.length()) {
             val o = items.getJSONObject(i)
+            val me = Prefs.now.personName.trim()
+            if (me.isNotEmpty()) { // shared ledger: somebody else's rows go to the Together list, not into your own ledger
+                val dev = o.optString("device"); val who = dev.substringAfter(" · ", "").trim()
+                val theirs = if (who.isNotEmpty()) !who.equals(me, true) else !Prefs.now.togetherOwner
+                if (theirs) {
+                    if (Repo.partnerUpsert(o.getString("id"), who.ifEmpty { if (dev.equals("PC", true)) "PC" else "Sheet" }, Math.round(o.optDouble("amount", 0.0) * 100),
+                            o.optString("category"), o.optString("note"), o.optLong("ts"), o.optString("kind", Kind.EXPENSE), o.optLong("updated"))) got++
+                    continue
+                }
+            }
             if (Repo.applyRemote(o.getString("id"), o.optLong("ts"), Math.round(o.optDouble("amount", 0.0) * 100), o.optString("category"),
                     o.optString("wallet"), o.optString("note"), o.optString("kind", Kind.EXPENSE), o.optString("trip"), o.optLong("updated"))) got++
         }
@@ -121,6 +131,9 @@ object Sheets {
         return got
     }
 
+    /** Rows carry who wrote them in the sheet's existing "device" column, so older scripts keep working. */
+    private fun deviceTag() = Prefs.now.personName.trim().let { if (it.isEmpty()) "Phone" else "Phone · $it" }
+
     private fun row(e: Expense, category: String, wallet: String, toWallet: String?) = JSONObject()
         .put("action", "upsert").put("id", e.uuid)
         .put("ts", e.ts)
@@ -131,7 +144,7 @@ object Sheets {
         .put("kind", e.kind)
         .put("trip", e.trip)
         .put("updated", e.updatedAt)
-        .put("device", "Phone")
+        .put("device", deviceTag())
 
     /** Checks the URL is a Rattle 3 script with this phone's Rattle ID. */
     fun test(url: String): Result<String> = runCatching {

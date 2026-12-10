@@ -50,6 +50,8 @@ object Prefs {
         autoUpdate = sp.getBoolean("auto_update", true),
         backupReminder = sp.getLong("last_backup", 0),
         rattleId = sp.getString("rattle_id", "")!!,
+        personName = sp.getString("person_name", "")!!,
+        togetherOwner = sp.getBoolean("together_owner", true),
         sheetsLastPull = sp.getLong("sheets_last_pull", 0),
         screenOff = sp.getBoolean("screen_off", false),
         recurringSkip = sp.getString("recurring_skip", "")!!.split('|').filter { it.isNotBlank() }.toSet(),
@@ -93,6 +95,8 @@ data class Settings(
     val wakeOn: Boolean = false,
     val autoUpdate: Boolean = true,
     val backupReminder: Long = 0,    // last backup time
+    val personName: String = "",     // shared ledger: your name (empty = shared ledger off)
+    val togetherOwner: Boolean = true, // true = you created the sheet; false = you joined someone else's
     val rattleId: String = "",       // shared key between this phone, the Google Sheet and the PC app
     val sheetsLastPull: Long = 0,
     val screenOff: Boolean = false,  // shake / wake word also with the screen off (wakes the phone)
