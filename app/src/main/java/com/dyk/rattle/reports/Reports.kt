@@ -251,6 +251,50 @@ object Reports {
         return pdf.save(out(c, "Rattle_${ym}.pdf"))
     }
 
+    /**
+     * Report for any dates (1 day up to a year): totals, a day-by-day graph, a category graph, the biggest spends
+     * and every entry. [from] and [to] are inclusive.
+     */
+    fun rangePdf(c: Context, from: LocalDate, to: LocalDate): File {
+        val cur = Prefs.now.currency
+        val range = Periods.millis(from)..<Periods.millis(to.plusDays(1))
+        val days = (to.toEpochDay() - from.toEpochDay() + 1).toInt()
+        val list = Repo.expenses(Repo.Filter(range = range, kind = null))
+        val cats = Repo.categoryMap(); val wallets = Repo.wallets(true).associate { it.id to it.name }
+        val spends = list.filter { it.kind == Kind.EXPENSE }
+        val spent = spends.sumOf { it.amount }
+        val income = list.filter { it.kind == Kind.INCOME }.sumOf { it.amount }
+        val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+        val title = if (days == 1) from.format(fmt) else "${from.format(fmt)} – ${to.format(fmt)}"
+        val pdf = Pdf(c, "Rattle report $title")
+        pdf.newPage()
+        pdf.text(title, 22f, 600, gap = 2f)
+        pdf.text("Spending report · $days ${if (days == 1) "day" else "days"}", 11f, 400, MUTED, gap = 16f)
+        val daily = Repo.daily(range)
+        val first = from.toEpochDay()
+        val perDay = (0 until days).map { daily[first + it] ?: 0L }
+        val top = perDay.withIndex().maxByOrNull { it.value }
+        val stats = mutableListOf("Spent" to Money.format(spent, cur), "Entries" to spends.size.toString(), "Per day" to Money.format(if (days > 0) spent / days else 0, cur))
+        if (income > 0) stats += "Income" to Money.format(income, cur)
+        else if (top != null && top.value > 0) stats += "Highest day" to from.plusDays(top.index.toLong()).format(java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH))
+        pdf.statBoxes(stats.take(4))
+        if (spent > 0) {
+            val step = when { days <= 10 -> 1; days <= 31 -> 5; days <= 92 -> 10; else -> 30 }
+            pdf.bars(perDay, perDay.indices.map { i -> val d = from.plusDays(i.toLong()); if (i == 0 || i % step == 0) "${d.dayOfMonth}/${d.monthValue}" else "" }, "Day by day", cur)
+            pdf.categoryTable(Repo.byCategory(range), spent, emptyMap(), cats, cur)
+            val biggest = spends.sortedByDescending { it.amount }.take(5)
+            pdf.text("Biggest spends", 12f, 600, gap = 8f)
+            biggest.forEach { e ->
+                pdf.need(16f); pdf.y += 11f
+                pdf.cv.drawText(pdf.clip(ROW_DATE.format(Date(e.ts)) + "   " + e.note.ifBlank { Repo.categoryLabel(e.category, cats) }, 10f, 380f), pdf.M, pdf.y, pdf.paint(10f))
+                pdf.right(Money.format(e.amount, cur), pdf.W - pdf.M, 10f, 600); pdf.y += 3f
+            }
+            pdf.gap(14f)
+        } else pdf.text("No spending recorded in these dates.", 10f, 400, MUTED, gap = 12f)
+        pdf.transactions(list, cats, wallets, cur, "All entries")
+        return pdf.save(out(c, "Rattle_${from}_to_${to}.pdf"))
+    }
+
     fun yearPdf(c: Context, year: Int): File {
         val cur = Prefs.now.currency
         val range = Periods.millis(LocalDate.of(year, 1, 1))..<Periods.millis(LocalDate.of(year + 1, 1, 1))

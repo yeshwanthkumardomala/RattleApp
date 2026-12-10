@@ -203,6 +203,8 @@ fun HelpScreen(onBack: () -> Unit) {
     ).sortedByDescending { (_, ids, _) -> ids.any { brand.contains(it) } }
 
     SubPage("Help & phone setup", onBack) {
+        com.dyk.rattle.ui.kit.SecondaryButton("Replay the intro tour", { Prefs.edit { putBoolean("tour_done", false) } },
+            Modifier.padding(horizontal = Space.page).fillMaxWidth())
         Hint("Some phones stop background apps to save battery, which can stop shake, reminders and SMS detection. Do this once on your phone:")
         guides.forEachIndexed { idx, (name, ids, steps) ->
             val mine = ids.any { brand.contains(it) }

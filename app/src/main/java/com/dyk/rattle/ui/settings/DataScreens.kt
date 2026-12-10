@@ -1,5 +1,7 @@
 package com.dyk.rattle.ui.settings
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.rounded.DateRange
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -169,11 +171,21 @@ fun ExportSheet(ym: YearMonth, onDismiss: () -> Unit, snack: (String) -> Unit) {
         }
     }
     val month = Periods.monthLabel(ym)
+    var pickDates by remember { mutableStateOf(false) }
+    if (pickDates) DateRangeReport(onDismiss = { pickDates = false }) { from, to, csv ->
+        pickDates = false
+        if (csv) run("rcsv", "text/csv", "Rattle $from to $to") {
+            Reports.csv(ctx, Periods.millis(from)..<Periods.millis(to.plusDays(1)), "${from}_to_${to}")
+        } else run("rpdf", "application/pdf", "Rattle report $from to $to") { Reports.rangePdf(ctx, from, to) }
+    }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.navigationBarsPadding().padding(bottom = Space.l)) {
             Text("Reports & export", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = Space.page, vertical = Space.s))
             ExportRow(Icons.Rounded.PictureAsPdf, "$month report (PDF)", "Totals, charts, categories and every entry", busy) {
                 run("pdf", "application/pdf", "$month – Rattle report") { Reports.monthPdf(ctx, ym) }
+            }
+            ExportRow(Icons.Rounded.DateRange, "Choose dates (PDF or CSV)", "Any dates, 1 day to a year: graphs, categories and every entry", busy) {
+                pickDates = true
             }
             ExportRow(Icons.Rounded.CalendarMonth, "${ym.year} year report (PDF)", "Month by month and category totals", busy) {
                 run("year", "application/pdf", "${ym.year} – Rattle year report") { Reports.yearPdf(ctx, ym.year) }
@@ -285,5 +297,46 @@ fun AutoBackupGroup(snack: (String) -> Unit) {
             }, style = MaterialTheme.typography.bodySmall, color = if (err.isNotBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = Space.s))
         }
+    }
+}
+
+
+/** Pick any dates (presets for the last 7 / 30 / 90 days), then get a PDF report or a CSV. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DateRangeReport(onDismiss: () -> Unit, onPick: (java.time.LocalDate, java.time.LocalDate, Boolean) -> Unit) {
+    val utc = java.time.ZoneOffset.UTC
+    val today = java.time.LocalDate.now(Periods.zone)
+    fun ms(d: java.time.LocalDate) = d.atStartOfDay(utc).toInstant().toEpochMilli()
+    val state = androidx.compose.material3.rememberDateRangePickerState(
+        initialSelectedStartDateMillis = ms(today.minusDays(29)), initialSelectedEndDateMillis = ms(today),
+        selectableDates = object : androidx.compose.material3.SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= ms(today)
+        })
+    fun day(m: Long?) = m?.let { java.time.Instant.ofEpochMilli(it).atZone(utc).toLocalDate() }
+    val from = day(state.selectedStartDateMillis)
+    val to = day(state.selectedEndDateMillis) ?: from
+    val days = if (from != null && to != null) to.toEpochDay() - from.toEpochDay() + 1 else 0
+    val ok = from != null && days in 1..366
+    androidx.compose.material3.DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            Row {
+                TextButton(enabled = ok, onClick = { onPick(from!!, to!!, true) }) { Text("CSV") }
+                TextButton(enabled = ok, onClick = { onPick(from!!, to!!, false) }) { Text("PDF report") }
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    ) {
+        Row(Modifier.padding(horizontal = Space.l, vertical = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            listOf(7L to "7 days", 30L to "30 days", 90L to "90 days").forEach { (n, label) ->
+                androidx.compose.material3.FilterChip(selected = days == n && to == today, onClick = { state.setSelection(ms(today.minusDays(n - 1)), ms(today)) },
+                    label = { Text(label) })
+            }
+        }
+        Text(if (from == null) "Pick a start date" else if (days > 366) "Choose up to a year" else "$days ${if (days == 1L) "day" else "days"} selected",
+            style = MaterialTheme.typography.bodySmall, color = if (days > 366) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = Space.l))
+        androidx.compose.material3.DateRangePicker(state, Modifier.weight(1f), title = null, showModeToggle = true)
     }
 }

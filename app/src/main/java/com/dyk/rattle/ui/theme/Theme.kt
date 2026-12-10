@@ -1,5 +1,6 @@
 package com.dyk.rattle.ui.theme
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
@@ -152,10 +153,29 @@ object Space {
     val page = 20.dp
 }
 
+/** Colour themes: Rupee green (default), Midnight (indigo) and Saffron (orange). Only the brand colours change. */
+object Accents {
+    val all = listOf("green" to "Rupee green", "midnight" to "Midnight", "saffron" to "Saffron")
+    /** Swatch shown in Settings. */
+    fun swatch(key: String) = when (key) { "midnight" -> Color(0xFF27346B); "saffron" -> Color(0xFFB4520B); else -> Color(0xFF10483B) }
+    fun apply(s: ColorScheme, key: String, dark: Boolean): ColorScheme = when (key) {
+        "midnight" -> if (!dark) s.copy(primary = Color(0xFF27346B), primaryContainer = Color(0xFFDDE1F7), onPrimaryContainer = Color(0xFF0E1638), inversePrimary = Color(0xFFB7C3FF),
+                secondaryContainer = Color(0xFFE3E6F2), onSecondaryContainer = Color(0xFF181C2C))
+            else s.copy(primary = Color(0xFFB7C3FF), onPrimary = Color(0xFF1B2556), primaryContainer = Color(0xFF2F3C74), onPrimaryContainer = Color(0xFFDDE1FF), inversePrimary = Color(0xFF27346B),
+                secondaryContainer = Color(0xFF2A2F42), onSecondaryContainer = Color(0xFFD9DDF0))
+        "saffron" -> if (!dark) s.copy(primary = Color(0xFFB4520B), primaryContainer = Color(0xFFFFDCC2), onPrimaryContainer = Color(0xFF3A1600), inversePrimary = Color(0xFFFFB68A),
+                secondaryContainer = Color(0xFFF6E7DC), onSecondaryContainer = Color(0xFF2E1E12))
+            else s.copy(primary = Color(0xFFFFB68A), onPrimary = Color(0xFF542100), primaryContainer = Color(0xFF7A3305), onPrimaryContainer = Color(0xFFFFDCC2), inversePrimary = Color(0xFFB4520B),
+                secondaryContainer = Color(0xFF3E3027), onSecondaryContainer = Color(0xFFF1DFD2))
+        else -> s
+    }
+}
+
 @Composable
 fun RattleTheme(theme: String = "system", content: @Composable () -> Unit) {
+    val accent = com.dyk.rattle.data.Prefs.state.collectAsState().value.accent
     val dark = when (theme) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
-    val scheme: ColorScheme = if (dark) Dark else Light
+    val scheme: ColorScheme = Accents.apply(if (dark) Dark else Light, accent, dark)
     CompositionLocalProvider(LocalSemantic provides if (dark) DarkSemantic else LightSemantic) {
         MaterialTheme(colorScheme = scheme, typography = RattleType, shapes = RattleShapes, content = content)
     }

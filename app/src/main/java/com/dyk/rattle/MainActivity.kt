@@ -58,7 +58,11 @@ class MainActivity : FragmentActivity() {
         setContent {
             val settings by Prefs.state.collectAsState()
             RattleTheme(settings.theme) {
-                if (locked) LockScreen(lockError) { unlock() } else RattleRoot(startTab, startSub)
+                when {
+                    locked -> LockScreen(lockError) { unlock() }
+                    !settings.tourDone -> com.dyk.rattle.ui.OnboardingTour { Prefs.edit { putBoolean("tour_done", true) } }
+                    else -> RattleRoot(startTab, startSub)
+                }
             }
         }
     }
