@@ -1,7 +1,7 @@
 {
-  "versionCode": 108,
-  "versionName": "3.4.2",
-  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.4.2/Rattle_v3.4.2.apk",
-  "sha256": "b11bf0b01d54a6b50d15b3dd11bedd023a3bb2b1d14933f9f365fe213236deb8",
-  "releaseNotes": "Together: the Ledger now has a Me / partner / Everyone filter. Everyone merges both people's entries by time, labels each with who spent it, and shows You vs Others totals. Partner entries are read-only and never change your own budgets or reports."
+  "versionCode": 109,
+  "versionName": "3.4.3",
+  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.4.3/Rattle_v3.4.3.apk",
+  "sha256": "7aaa4ea3c37f98201bb84d921958b5a11a0223c530c683b4717f4b5827e96b58",
+  "releaseNotes": "Updates: Rattle now checks for new versions when opened and once a day in the background, shows them on Home and in Settings, and sends one notification per new version. Every download is checked against its SHA-256 before installing. Your data stays as it is."
 }

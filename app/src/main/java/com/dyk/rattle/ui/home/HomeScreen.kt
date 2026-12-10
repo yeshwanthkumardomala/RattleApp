@@ -77,6 +77,7 @@ private data class HomeData(
 @Composable
 fun HomeScreen(pad: PaddingValues, app: AppActions) {
     val settings by Prefs.state.collectAsState()
+    val update by com.dyk.rattle.system.Updater.available.collectAsState()
     val data by remember {
         Repo.live { HomeData(goals().firstOrNull { it.saved < it.target }, totals(), recent(6), detected(), categoryMap(), wallets(true).associateBy { it.id }) }
     }.collectAsState(initial = null)
@@ -150,7 +151,7 @@ fun HomeScreen(pad: PaddingValues, app: AppActions) {
         }
 
         // ---- update available
-        com.dyk.rattle.system.Updater.available.value?.let { u ->
+        update?.let { u ->
             item {
                 Panel(Modifier.padding(horizontal = Space.page).padding(top = Space.l), onClick = { app.go(Sub.ABOUT) }) {
                     Text("Rattle ${u.name} is available", style = MaterialTheme.typography.titleMedium)

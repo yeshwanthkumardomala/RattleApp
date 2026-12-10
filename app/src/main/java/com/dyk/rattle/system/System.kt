@@ -69,7 +69,7 @@ object Updater {
     private var lastCheck = 0L
 
     fun check(force: Boolean = false): Result<Info?> = runCatching {
-        if (!force && System.currentTimeMillis() - lastCheck < 6 * 3_600_000L) return@runCatching available.value
+        if (!force && System.currentTimeMillis() - lastCheck < 3_600_000L) return@runCatching available.value
         lastCheck = System.currentTimeMillis()
         val h = (URL(URL).openConnection() as HttpURLConnection).apply { connectTimeout = 10000; readTimeout = 15000; useCaches = false }
         val body = try { h.inputStream.bufferedReader().readText() } finally { h.disconnect() }

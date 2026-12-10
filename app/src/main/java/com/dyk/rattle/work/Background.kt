@@ -74,6 +74,7 @@ class DailyWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
     override suspend fun doWork(): Result {
         Prefs.init(applicationContext); Repo.init(applicationContext)
         Alerts.reminders(applicationContext)
+        if (Prefs.now.autoUpdate) com.dyk.rattle.system.Updater.check(force = true).getOrNull()?.let { Alerts.updateReady(applicationContext, it) }
         if (Prefs.now.sheetsOn && Prefs.now.sheetsUrl.isNotBlank()) com.dyk.rattle.sync.Sheets.sync()
         val today = LocalDate.now(Periods.zone)
         val last = YearMonth.from(today).minusMonths(1)
@@ -89,6 +90,7 @@ object Alerts {
     private const val ID_BUDGET = 3001
     private const val ID_UNUSUAL = 3002
     private const val ID_REPORT = 3003
+    private const val ID_UPDATE = 3004
     fun reminderId(id: Long) = (4000 + id % 900).toInt()
 
     private fun nm(c: Context) = c.getSystemService(NotificationManager::class.java)
@@ -149,6 +151,20 @@ object Alerts {
                 .setContentIntent(open(c, 4500 + r.id.toInt(), "tab" to "plan"))
                 .addAction(Notification.Action.Builder(null, "Paid", paid).build()).setAutoCancel(true).build())
         }
+    }
+
+    /** A new Rattle version is out: one notification per version; tapping opens About & updates. */
+    fun updateReady(c: Context, u: com.dyk.rattle.system.Updater.Info) {
+        if (!Perms.canNotify(c)) return
+        val sp = c.getSharedPreferences("rattle3", Context.MODE_PRIVATE)
+        if (sp.getInt("update_notified", 0) >= u.code) return
+        sp.edit().putInt("update_notified", u.code).apply()
+        val open = PendingIntent.getActivity(c, 34, Intent(c, MainActivity::class.java).putExtra("sub", "about").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        nm(c).notify(ID_UPDATE, Notification.Builder(c, Notifier.CH_ALERTS).setSmallIcon(R.drawable.ic_notif)
+            .setContentTitle("Rattle ${u.name} is available").setContentText(u.notes.ifBlank { "Tap to update. Your data stays as it is." })
+            .setStyle(Notification.BigTextStyle().bigText(u.notes.ifBlank { "Tap to update. Your data stays as it is." }))
+            .setAutoCancel(true).setContentIntent(open).build())
     }
 
     fun reportReady(c: Context, ym: YearMonth) {

@@ -123,7 +123,7 @@ fun SettingsScreen(pad: PaddingValues, app: AppActions) {
         Group("Help & about") {
             NavRow("Help & phone setup", "Keep shake and reminders working on your phone", Icons.AutoMirrored.Outlined.HelpOutline, onClick = { app.go(Sub.HELP) })
             Divider()
-            NavRow("About & updates", "Version ${BuildConfig.VERSION_NAME} · privacy", Icons.Outlined.Info, onClick = { app.go(Sub.ABOUT) })
+            NavRow("About & updates", com.dyk.rattle.system.Updater.available.collectAsState().value?.let { "Update available: ${it.name} · tap to install" } ?: "Version ${BuildConfig.VERSION_NAME} · privacy", Icons.Outlined.Info, onClick = { app.go(Sub.ABOUT) })
         }
     }
 }
