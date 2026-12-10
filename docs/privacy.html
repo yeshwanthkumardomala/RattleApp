@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy · Rattle</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%2310483b%22/%3E%3Ctext x=%2216%22 y=%2223%22 font-size=%2219%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22sans-serif%22%3E%E2%82%B9%3C/text%3E%3C/svg%3E">
+<style>
+  :root{--ink:#1b1c1a;--muted:#5d625d;--bg:#f3f2ee;--line:#e3e1da;--brand:#10483b}
+  body{margin:0;font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);line-height:1.65}
+  .wrap{max-width:760px;margin:0 auto;padding:0 24px}
+  nav{display:flex;justify-content:space-between;align-items:center;padding:20px 0}
+  nav a{color:var(--muted);text-decoration:none;margin-left:18px;font-weight:500}
+  .logo{color:var(--brand)!important;font-weight:700;font-size:20px;margin:0!important}
+  main{background:#fff;border:1px solid var(--line);border-radius:24px;padding:36px 40px;margin-bottom:32px}
+  h1{font-size:34px;margin:0 0 4px;letter-spacing:-.01em}
+  .date{color:var(--muted);margin:0 0 24px}
+  h2{font-size:20px;margin:30px 0 8px}
+  p,li{color:#33362f}
+  a{color:var(--brand)}
+  table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#f7f6f2}
+  .note{background:#eef6f2;border-radius:14px;padding:14px 18px}
+  footer{text-align:center;color:var(--muted);font-size:14px;padding:0 0 40px}
+  @media(max-width:640px){main{padding:24px 20px}nav a:not(.logo){display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav><a class="logo" href="./">₹ Rattle</a><div><a href="./privacy.html">Privacy</a><a href="./terms.html">Terms</a><a href="https://github.com/yeshwanthkumardomala/RattleApp/blob/main/LICENSE">License</a></div></nav>
+<main>
+<h1>Privacy Policy</h1>
+<p class="date">Effective 10 December 2026</p>
+<p class="note"><b>In short:</b> Rattle keeps your financial data on your phone. There is no Rattle account, no Rattle server, no advertising and no analytics. Data leaves your phone only when you turn on a feature that needs it, and only to places you choose.</p>
+
+<h2>1. Who we are</h2>
+<p>Rattle is an Android expense tracker developed by Yeshwanth Kumar Domala ("DYK", "we"). This policy explains what the app does with your information. Contact: <a href="https://github.com/yeshwanthkumardomala/RattleApp/issues">github.com/yeshwanthkumardomala/RattleApp/issues</a>.</p>
+
+<h2>2. Data stored on your phone</h2>
+<p>Expenses, income, transfers, categories, wallets, budgets, goals, bill reminders, splits, trips, receipt photos and settings are stored in the app's private storage on your device. We cannot see this data. It is removed when you uninstall the app or clear its storage.</p>
+
+<h2>3. Features and the data they use</h2>
+<table>
+<tr><th>Feature (all optional)</th><th>What it reads</th><th>Where it goes</th></tr>
+<tr><td>Bank SMS detection</td><td>Incoming SMS from banks and payment services (RECEIVE_SMS)</td><td>Read on the phone to suggest entries. Messages are not stored in full and never uploaded.</td></tr>
+<tr><td>Payment app alerts</td><td>Notifications from payment apps (notification access)</td><td>Read on the phone to suggest entries. Never uploaded.</td></tr>
+<tr><td>Receipts</td><td>Photos or screenshots you take or share</td><td>Text is recognised on the device by Google Play services' text recognizer. The photo stays on your phone.</td></tr>
+<tr><td>Wake word</td><td>Microphone audio, while the feature is on</td><td>Analysed in short pieces on the phone only. Audio is not recorded, stored or sent.</td></tr>
+<tr><td>Shake / volume shortcut</td><td>Motion sensor and volume-key presses</td><td>Used on the phone to open Quick entry. Nothing is stored or sent.</td></tr>
+<tr><td>Google Sheets &amp; PC app</td><td>Your entries and goals</td><td>Sent to a Google Apps Script that <b>you</b> deploy in <b>your</b> Google account, protected by your Rattle ID. Google's own privacy policy applies to that sheet.</td></tr>
+<tr><td>Together (shared ledger)</td><td>Your entries, tagged with the name you choose</td><td>Written to the shared Google Sheet. Everyone who has that sheet's Rattle ID and link can see and edit them.</td></tr>
+<tr><td>Backups and exports</td><td>All app data</td><td>Saved as files where you choose. Backups are encrypted with your password.</td></tr>
+</table>
+
+<h2>4. Update checks</h2>
+<p>Rattle asks GitHub (api.github.com and github.com) whether a new version exists and, when you tap install, downloads it from GitHub. No personal or financial data is sent. As with any internet request, GitHub receives your IP address and basic device information under <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>. You can turn automatic checks off in Settings → About &amp; updates.</p>
+
+<h2>5. Permissions</h2>
+<p>Internet (sync and update checks), notifications, vibration, foreground service and wake lock (shake and wake word), start at boot (reminders), display over other apps (opening Quick entry over other apps and the floating button), SMS receive, microphone, biometric (app lock), full-screen notifications (waking into Quick entry) and install packages (in-app updates). Each feature asks for its permission only when you turn it on, and you can revoke any permission in Android settings.</p>
+
+<h2>6. What we do not do</h2>
+<ul>
+<li>We do not sell, rent or share your data.</li>
+<li>We do not use advertising, tracking or analytics SDKs.</li>
+<li>We do not create accounts or profiles.</li>
+<li>We do not access your bank accounts or make payments.</li>
+</ul>
+
+<h2>7. Security</h2>
+<p>Data is kept in Android's app-private storage. Backups are encrypted with your password, which we never receive and cannot recover. The optional app lock uses your phone's fingerprint or screen lock, and hides the app from screenshots and the recent-apps view while it is on. Updates are verified against a published SHA-256 checksum before installing.</p>
+
+<h2>8. Children</h2>
+<p>Rattle is not directed at children under 13, and we do not knowingly collect any information from them.</p>
+
+<h2>9. Your rights</h2>
+<p>Because your data stays on your device, or in your own Google account, you control it directly: view, export, correct or delete it in the app, and uninstall to remove it all. This reflects your rights under India's Digital Personal Data Protection Act, 2023 and similar laws.</p>
+
+<h2>10. This website</h2>
+<p>This site is hosted on GitHub Pages and loads a font from Google Fonts. GitHub and Google may log your IP address when you visit. The site sets no cookies and uses no analytics.</p>
+
+<h2>11. Changes</h2>
+<p>We will update this page if the app's handling of data changes, and change the effective date above. Significant changes will be mentioned in the release notes.</p>
+</main>
+<footer>© 2026 Yeshwanth Kumar Domala (DYK). All rights reserved. · <a href="./">Home</a> · <a href="./privacy.html">Privacy</a> · <a href="./terms.html">Terms</a> · <a href="https://github.com/yeshwanthkumardomala/RattleApp/blob/main/LICENSE">License</a></footer>
+</div>
+</body>
+</html>

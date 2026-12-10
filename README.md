@@ -75,7 +75,7 @@ The update channel is [`version.json`](version.json) on the `v3` branch.
 | Google Sheets sync (optional) | Your own sheet, through a script you deploy, protected by your Rattle ID |
 | Update check | Reads `version.json` from GitHub; sends no personal data |
 
-Rattle has no ads, no analytics and no account system.
+Rattle has no ads, no analytics and no account system. Full details: [Privacy Policy](https://yeshwanthkumardomala.github.io/RattleApp/privacy.html) · [Terms of Use](https://yeshwanthkumardomala.github.io/RattleApp/terms.html).
 
 ## Build from source
 
