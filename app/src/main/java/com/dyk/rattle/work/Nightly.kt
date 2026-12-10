@@ -100,7 +100,7 @@ class NightlyWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
         val parts = ArrayList<String>()
         if (Prefs.now.sheetsOn && Prefs.now.sheetsUrl.isNotBlank())
             parts += com.dyk.rattle.sync.Sheets.sync().fold({ "Sheet updated ✓" }, { "Sheet not updated (${it.message ?: "offline"})" })
-        if (AutoBackup.on(c)) parts += AutoBackup.run(c).fold({ "Backup saved ✓" }, { "Backup failed: ${it.message}" })
+        if (AutoBackup.on(c)) parts += AutoBackup.run(c).fold({ "Backup $it ✓" }, { "Backup failed: ${it.message}" })
         if (parts.isEmpty()) parts += "Tip: turn on automatic backup in Settings › Backup & restore."
         Nightly.notify(c, Nightly.summaryTitle(), parts.joinToString(" · "))
         return Result.success()
@@ -117,7 +117,10 @@ object AutoBackup {
     private const val ALIAS = "rattle_autobackup"
     private fun sp(c: Context) = c.getSharedPreferences("rattle3", Context.MODE_PRIVATE)
 
-    fun on(c: Context) = sp(c).getBoolean("auto_backup_on", false) && folder(c) != null && sp(c).getString("auto_backup_pw", "").orEmpty().isNotEmpty()
+    fun on(c: Context) = sp(c).getBoolean("auto_backup_on", false) && (folder(c) != null || drive(c)) && sp(c).getString("auto_backup_pw", "").orEmpty().isNotEmpty()
+    /** Also send the encrypted backup to Google Drive through the user's Sheet script. */
+    fun drive(c: Context) = sp(c).getBoolean("auto_backup_drive", false)
+    fun setDrive(c: Context, on: Boolean) { sp(c).edit().putBoolean("auto_backup_drive", on).apply() }
     fun folder(c: Context): Uri? = sp(c).getString("auto_backup_tree", null)?.let(Uri::parse)
     fun last(c: Context) = sp(c).getLong("last_auto_backup", 0)
     fun lastError(c: Context) = sp(c).getString("last_auto_backup_err", "").orEmpty()
@@ -129,22 +132,33 @@ object AutoBackup {
     fun setPassword(c: Context, pw: String) { sp(c).edit().putString("auto_backup_pw", seal(pw)).apply() }
     fun setOn(c: Context, on: Boolean) { sp(c).edit().putBoolean("auto_backup_on", on).apply() }
 
-    /** Writes tonight's backup (replacing one from earlier today) and removes the oldest beyond [KEEP]. */
+    /** Tonight's backup: to the phone folder and/or Google Drive. Returns a short result for the notification. */
     fun run(c: Context): kotlin.Result<String> = runCatching {
+        val pw = try { unseal(sp(c).getString("auto_backup_pw", "").orEmpty()).toCharArray() }
+            catch (_: Exception) { sp(c).edit().remove("auto_backup_pw").apply(); error("Set the backup password again (Backup & restore)") }
+        val name = "Rattle_auto_${LocalDate.now(Periods.zone)}.rattle"
+        val done = ArrayList<String>(); val failed = ArrayList<String>()
+        if (folder(c) != null) runCatching { toFolder(c, pw, name) }.onSuccess { done += "phone" }.onFailure { failed += "phone folder: ${it.message}" }
+        if (drive(c)) {
+            val r = runCatching { Backup.encrypted(c, pw).first }.mapCatching { com.dyk.rattle.sync.Sheets.uploadBackup(name, it).getOrThrow() }
+            r.onSuccess { done += "Google Drive" }.onFailure { failed += "Drive: ${it.message}" }
+        }
+        if (done.isEmpty()) error(failed.joinToString("; ").ifBlank { "No backup place chosen" })
+        sp(c).edit().putLong("last_auto_backup", System.currentTimeMillis()).putString("last_auto_backup_err", failed.joinToString("; ")).apply()
+        "saved to " + done.joinToString(" + ") + if (failed.isNotEmpty()) " (" + failed.joinToString("; ") + ")" else ""
+    }.onFailure { sp(c).edit().putString("last_auto_backup_err", it.message ?: "Backup failed").apply() }
+
+    private fun toFolder(c: Context, pw: CharArray, name: String) {
         val tree = folder(c) ?: error("No folder chosen")
-        val pw = unseal(sp(c).getString("auto_backup_pw", "").orEmpty()).toCharArray()
         val cr = c.contentResolver
         val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-        val name = "Rattle_auto_${LocalDate.now(Periods.zone)}.rattle"
         val existing = children(c, tree)
         val target = existing.firstOrNull { it.second == name }?.first
             ?: DocumentsContract.createDocument(cr, parent, "application/octet-stream", name) ?: error("Couldn't create the file (is the folder still there?)")
         Backup.export(c, target, pw)
         children(c, tree).filter { it.second.startsWith("Rattle_auto_") }.sortedByDescending { it.second }.drop(KEEP)
             .forEach { runCatching { DocumentsContract.deleteDocument(cr, it.first) } }
-        sp(c).edit().putLong("last_auto_backup", System.currentTimeMillis()).putString("last_auto_backup_err", "").apply()
-        name
-    }.onFailure { sp(c).edit().putString("last_auto_backup_err", it.message ?: "Backup failed").apply() }
+    }
 
     private fun children(c: Context, tree: Uri): List<Pair<Uri, String>> {
         val kids = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))

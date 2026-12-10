@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 8-11: same as data_extraction_rules cloud-backup. -->
+<full-backup-content>
+    <include domain="database" path="rattle3.db" />
+    <include domain="sharedpref" path="rattle3.xml" />
+</full-backup-content>

@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: Google's automatic app backup (to the user's Google account) and phone-to-phone transfer.
+     The ledger database and settings are included; caches, update safety copies and receipt photos are not
+     (photos would push past Google's 25 MB limit; they are in Rattle's own encrypted backups). -->
 <data-extraction-rules>
-    <cloud-backup><exclude domain="root" /><exclude domain="database" /><exclude domain="sharedpref" /></cloud-backup>
-    <device-transfer><exclude domain="root" /><exclude domain="database" /><exclude domain="sharedpref" /></device-transfer>
+    <cloud-backup>
+        <include domain="database" path="rattle3.db" />
+        <include domain="sharedpref" path="rattle3.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="rattle3.db" />
+        <include domain="sharedpref" path="rattle3.xml" />
+        <include domain="file" path="receipts/" />
+    </device-transfer>
 </data-extraction-rules>

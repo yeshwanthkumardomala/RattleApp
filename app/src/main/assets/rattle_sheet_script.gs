@@ -9,6 +9,8 @@
  *  5. On your PC, open the same URL in a browser and enter your Rattle ID. That's the PC app.
  *
  * Updating later: paste the new code, then Deploy -> Manage deployments -> Edit -> Version: New version -> Deploy.
+ * Google Drive backups (optional): after updating, choose the function "authorizeDrive" at the top and click Run once,
+ * then allow access. Rattle then saves its encrypted nightly backup in the Drive folder "Rattle Backups" (last 14 kept).
  * Your Rattle ID below is the only key to your data. Keep the URL and the ID private.
  */
 var RATTLE_ID = "__RATTLE_ID__";
@@ -147,10 +149,34 @@ function doPost(e) {
     if (d.action === "list") return json_(list_(d.since));
     if (d.action === "goal_put") { goalPut_(d); return json_({ status: "success" }); }
     if (d.action === "goal_delete") { goalDel_(d.id); return json_({ status: "success" }); }
+    if (d.action === "backup_put") return json_(backupPut_(d.name, d.data));
     return json_({ status: "error", message: "Unknown action" });
   } catch (err) { return json_({ status: "error", message: String(err) }); }
   finally { lock.releaseLock(); }
 }
+
+// ---------------- Google Drive backups (encrypted on the phone; the script never sees the password) ----------------
+var BACKUP_FOLDER = "Rattle Backups";
+var BACKUP_KEEP = 14;
+function backupFolder_() {
+  var it = DriveApp.getFoldersByName(BACKUP_FOLDER);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(BACKUP_FOLDER);
+}
+function backupPut_(name, data) {
+  name = String(name || "");
+  if (!/^Rattle_[A-Za-z0-9_\-]+\.rattle$/.test(name) || !data) return { status: "error", message: "Bad backup" };
+  var folder = backupFolder_();
+  var same = folder.getFilesByName(name);
+  while (same.hasNext()) same.next().setTrashed(true);
+  folder.createFile(Utilities.newBlob(Utilities.base64Decode(data), "application/octet-stream", name));
+  var all = [], it = folder.getFiles();
+  while (it.hasNext()) { var f = it.next(); if (/^Rattle_auto_/.test(f.getName())) all.push(f); }
+  all.sort(function (a, b) { return a.getName() < b.getName() ? 1 : -1; });
+  for (var i = BACKUP_KEEP; i < all.length; i++) all[i].setTrashed(true);
+  return { status: "success", folder: folder.getUrl(), kept: Math.min(all.length, BACKUP_KEEP) };
+}
+/** Run this once from the Apps Script editor to allow Drive access for backups. */
+function authorizeDrive() { Logger.log("Rattle backups folder: " + backupFolder_().getUrl()); }
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
