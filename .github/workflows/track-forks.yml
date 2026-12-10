@@ -36,7 +36,7 @@ jobs:
               fork ? `**Fork:** ${fork.html_url}` : null,
               `**Time (UTC):** ${new Date().toISOString()}`,
               '',
-              'This repository is proprietary. Copying, building, modifying or redistributing it needs written permission, and credit is always required. See https://github.com/${context.repo.owner}/${context.repo.repo}/blob/main/LICENSE.',
+              `This repository is proprietary. Copying, building, modifying or redistributing it needs written permission, and credit is always required. See https://github.com/${context.repo.owner}/${context.repo.repo}/blob/main/LICENSE`,
             ].filter(l => l !== null);
             await github.rest.issues.create({
               owner: context.repo.owner, repo: context.repo.repo,
