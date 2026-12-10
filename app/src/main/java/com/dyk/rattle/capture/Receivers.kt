@@ -23,7 +23,7 @@ internal val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 /** Restarts the shake service after a reboot or an app update. */
 class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { GestureService.sync(c) }
+    override fun onReceive(c: Context, i: Intent) { GestureService.sync(c); com.dyk.rattle.work.Nightly.schedule(c) }
 }
 
 /** Bank SMS -> "Detected payments" (only when the user turned it on). Nothing else is read or stored. */
