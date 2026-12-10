@@ -1,3 +1,5 @@
+<a href="https://yeshwanthkumardomala.github.io/RattleApp/"><img src="docs/assets/cover.svg" alt="Rattle: log a spend in two seconds" width="100%"></a>
+
 <div align="center">
 
 # Rattle
