@@ -1,7 +1,7 @@
 {
-  "versionCode": 104,
-  "versionName": "3.3.0",
-  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.3.0/Rattle_v3.3.0.apk",
-  "sha256": "994d7d0e725e15b7256480224df0c229b666925d8891c971d34d48091768950f",
-  "releaseNotes": "Volume up + down pressed together twice opens Quick entry (optional: Settings > Capture, then turn on Rattle volume shortcut in Accessibility). Includes the 3.2.1 battery work."
+  "versionCode": 105,
+  "versionName": "3.3.1",
+  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.3.1/Rattle_v3.3.1.apk",
+  "sha256": "cef61e424b8a1bff34ee5ef6d8f6f32cb660d2735e4abb367e713d4ff1b4ce7e",
+  "releaseNotes": "Fixes the Play Protect block on 3.3.0: the volume shortcut (accessibility service) is removed. Keeps the lower-battery changes, screen-off shake improvements and Moto chop option."
 }
