@@ -53,7 +53,7 @@ fun ExpenseRow(
         add(if (showDay) Periods.dayLabel(e.ts) else Periods.time(e.ts))
         if (e.trip.isNotBlank()) add(e.trip)
         if (e.receipt != null) add("receipt")
-        when (e.source) { Source.SMS -> add("via SMS"); Source.NOTIFICATION -> add("via app alert"); Source.SHAKE -> add("via shake"); Source.VOICE -> add("via voice") }
+        when (e.source) { Source.SMS -> add("via SMS"); Source.NOTIFICATION -> add("via app alert"); Source.SHAKE -> add("via shake"); Source.VOICE -> add("via voice"); Source.VOLUME -> add("via volume keys") }
     }.joinToString(" · ")
     val income = e.kind == Kind.INCOME
     val amountText = Money.format(e.amount, currency, signed = income)

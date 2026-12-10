@@ -1,7 +1,7 @@
 {
-  "versionCode": 103,
-  "versionName": "3.2.1",
-  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.2.1/Rattle_v3.2.1.apk",
-  "sha256": "2b7a41d762fd7adfe76bb12621319cd68775ed429a82167e604f82770a1c660d",
-  "releaseNotes": "Lower battery use: screen-off shake uses the phone's batched wake-up sensor instead of a CPU wake lock, wake word skips quiet audio and stops re-allocating models, Sheets sync hourly and only when battery is not low. Moto chop torch gesture opens Quick entry."
+  "versionCode": 104,
+  "versionName": "3.3.0",
+  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.3.0/Rattle_v3.3.0.apk",
+  "sha256": "994d7d0e725e15b7256480224df0c229b666925d8891c971d34d48091768950f",
+  "releaseNotes": "Volume up + down pressed together twice opens Quick entry (optional: Settings > Capture, then turn on Rattle volume shortcut in Accessibility). Includes the 3.2.1 battery work."
 }

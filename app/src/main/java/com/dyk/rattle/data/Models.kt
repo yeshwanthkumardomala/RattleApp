@@ -27,6 +27,7 @@ object Source {
     const val SMS = "SMS"
     const val NOTIFICATION = "NOTIFICATION"
     const val VOICE = "VOICE"
+    const val VOLUME = "VOLUME"
     const val SHARE = "SHARE"
     const val RECEIPT = "RECEIPT"
     const val REMINDER = "REMINDER"

@@ -177,6 +177,12 @@ fun CaptureScreen(onBack: () -> Unit) {
                         if (Prefs.isMoto()) "Recommended on this Motorola: when Moto's \"chop twice\" turns the torch on, Rattle turns it off and opens Quick entry"
                         else "Only for Motorola phones with the Quick flashlight gesture")
                     Divider()
+                    SwitchRow("Volume up + down, twice", s.volumeOn, { on ->
+                        Prefs.edit { putBoolean("volume_on", on) }
+                        if (on && !Perms.volumeServiceOn(ctx)) ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }, if (Perms.volumeServiceOn(ctx)) "Press both volume keys together, twice. Works over any app and on the lock screen."
+                        else "One step: in Accessibility, open Installed apps (or Downloaded apps) > Rattle volume shortcut > turn it on. Android may first ask you to allow restricted settings in App info.")
+                    Divider()
                     SwitchRow("Vibrate when it opens", s.shakeVibrate, { Prefs.edit { putBoolean("shake_vibrate", it) } })
                     Divider()
                     SwitchRow("Also when the screen is off", s.screenOff, { Prefs.edit { putBoolean("screen_off", it) }; restartService() },

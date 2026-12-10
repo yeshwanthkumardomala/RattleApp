@@ -28,6 +28,7 @@ object Prefs {
         avoidMotoChop = sp.getBoolean("avoid_moto_chop2", false),
         motoTorch = sp.getBoolean("moto_torch", isMoto()),
         shakeVibrate = sp.getBoolean("shake_vibrate", true),
+        volumeOn = sp.getBoolean("volume_on", false),
         smsOn = sp.getBoolean("sms_on", false),
         notifOn = sp.getBoolean("notif_on", false),
         sheetsUrl = sp.getString("sheets_url", "")!!,
@@ -71,6 +72,7 @@ data class Settings(
     val avoidMotoChop: Boolean = false,
     val motoTorch: Boolean = false,      // Moto "chop" torch -> torch off + Quick entry
     val shakeVibrate: Boolean = true,
+    val volumeOn: Boolean = false,       // volume up + down twice (needs the accessibility shortcut service)
     val smsOn: Boolean = false,
     val notifOn: Boolean = false,
     val sheetsUrl: String = "",

@@ -100,6 +100,22 @@ class CoreTest {
         }
     }
 
+    @Test fun volumeChordTwiceFires() {
+        val v = VolumeChord()
+        assertFalse(v.onPress(true, 0)); assertFalse(v.onPress(false, 80))      // first chord
+        assertFalse(v.onPress(true, 500)); assertTrue(v.onPress(false, 560))     // second chord
+    }
+    @Test fun volumeChordIgnoresSingleKeysAndSlowPresses() {
+        val v = VolumeChord()
+        repeat(6) { i -> assertFalse(v.onPress(true, i * 400L)) }                 // volume up only
+        val w = VolumeChord()
+        assertFalse(w.onPress(true, 0)); assertFalse(w.onPress(false, 900))       // too far apart: not a chord
+        assertFalse(w.onPress(true, 1800)); assertFalse(w.onPress(false, 2700))
+        val x = VolumeChord()
+        assertFalse(x.onPress(true, 0)); assertFalse(x.onPress(false, 50))
+        assertFalse(x.onPress(true, 3000)); assertFalse(x.onPress(false, 3050))   // second chord too late
+    }
+
     @Test fun shakeCooldown() {
         val d = ShakeDetector()
         var t = 0L

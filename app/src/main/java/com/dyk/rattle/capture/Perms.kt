@@ -47,4 +47,8 @@ object Perms {
             try { c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + c.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
         }
     }
+    fun volumeServiceOn(c: Context): Boolean {
+        val en = android.provider.Settings.Secure.getString(c.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+        return en.split(':').any { it.endsWith("VolumeKeyService") && it.startsWith(c.packageName) }
+    }
 }

@@ -16,8 +16,8 @@ android {
         applicationId = "com.dyk.rattle"
         minSdk = 26
         targetSdk = 36
-        versionCode = 103
-        versionName = "3.2.1"
+        versionCode = 104
+        versionName = "3.3.0"
         // phones are ARM; add x86_64 only for emulator test builds (./gradlew -Pemu ...)
         ndk { abiFilters += if (project.hasProperty("emu")) listOf("arm64-v8a", "armeabi-v7a", "x86_64") else listOf("arm64-v8a", "armeabi-v7a") }
     }
