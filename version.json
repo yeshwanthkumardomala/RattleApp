@@ -1,7 +1,7 @@
 {
-  "versionCode": 109,
-  "versionName": "3.4.3",
-  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.4.3/Rattle_v3.4.3.apk",
-  "sha256": "7aaa4ea3c37f98201bb84d921958b5a11a0223c530c683b4717f4b5827e96b58",
-  "releaseNotes": "Updates: Rattle now checks for new versions when opened and once a day in the background, shows them on Home and in Settings, and sends one notification per new version. Every download is checked against its SHA-256 before installing. Your data stays as it is."
+  "versionCode": 110,
+  "versionName": "3.4.4",
+  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.4.4/Rattle_v3.4.4.apk",
+  "sha256": "67cbe62beee2a5dff5d46009db735c9d0335c349aebfa88d6af1742b8ba46068",
+  "releaseNotes": "Updates always go to the newest version: Rattle reads the version list directly from GitHub (no stale cache), re-checks when you open About and updates, and checks again right before downloading, so it never installs a version in between."
 }
