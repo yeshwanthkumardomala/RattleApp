@@ -1,0 +1,88 @@
+RATTLE PROPRIETARY SOURCE-AVAILABLE LICENSE
+Version 1.0, December 2026
+
+Copyright (c) 2026 Yeshwanth Kumar Domala (DYK). All rights reserved.
+
+This license covers the Rattle software: its source code, compiled applications
+(APK files), designs, graphics, documentation, scripts and all other material in
+this repository and in its releases (together, the "Software").
+
+1. NO RIGHTS GRANTED BY DEFAULT
+   The Software is proprietary. It is made visible for reference only. Except
+   for the limited rights in sections 2 and 3, no right or licence of any kind is
+   granted, by implication or otherwise. All rights not expressly granted are
+   reserved by the copyright holder.
+
+2. WHAT YOU MAY DO
+   (a) Install and use the official Rattle app, as published in this
+       repository's Releases, on your own devices for personal, non-commercial
+       use.
+   (b) View the source code on GitHub, and create a fork on GitHub only to the
+       extent that GitHub's Terms of Service require for public repositories.
+       A fork is a copy for viewing only; sections 4 and 5 still apply to it.
+
+3. USE WITH WRITTEN PERMISSION ONLY
+   Any other use requires prior written permission from the copyright holder.
+   To ask for permission you must identify yourself by giving:
+     - your full name, and your organisation if you represent one;
+     - your GitHub username and account ID (or other public account ID);
+     - a contact e-mail address;
+     - the purpose and scope of the intended use.
+   Requests are made by opening an issue titled "Licence request" in this
+   repository. Permission is valid only if it is given in writing by the
+   copyright holder, and only for the purpose and scope stated in it.
+
+4. WHAT YOU MAY NOT DO WITHOUT WRITTEN PERMISSION
+   (a) Copy, reproduce, download for reuse, or mirror the Software, in whole or
+       in part, other than as section 2 allows.
+   (b) Modify, translate, adapt, or create derivative works, including apps,
+       libraries or services that use any of its code, designs or assets.
+   (c) Build, compile, sign, publish or distribute the Software or any modified
+       version, including on app stores, websites, or file-sharing services.
+   (d) Use the Software, or any part of it, for any commercial purpose.
+   (e) Use the names "Rattle" or "DYK", the logo or the icons in a way that
+       suggests endorsement or origin.
+   (f) Remove, hide or change any copyright notice, credit, licence text or
+       author attribution.
+   (g) Use the Software or its code to train, fine-tune or evaluate machine
+       learning models.
+
+5. CREDIT IS ALWAYS REQUIRED
+   Any permitted use, in any form and to any extent, must keep this LICENSE file
+   and give clear, visible credit in the product, its documentation and its
+   store or download page:
+       "Based on Rattle by Yeshwanth Kumar Domala (DYK)
+        https://github.com/yeshwanthkumardomala/RattleApp"
+   Use without this credit is not permitted, even where written permission has
+   been given.
+
+6. RECORD OF FORKS AND ACTIVITY
+   Forks of this repository are public on GitHub, and the copyright holder
+   records them, including the account name and account ID of whoever creates
+   them. By forking, starring or opening issues you acknowledge that this public
+   account information is recorded for licence enforcement.
+
+7. TERMINATION
+   Any breach of this license immediately ends every right you had under it.
+   You must then stop all use, and delete every copy and derivative work you hold
+   or control. The copyright holder may take any legal action available,
+   including filing takedown notices with GitHub, app stores and hosting
+   providers, and claims for damages.
+
+8. NO WARRANTY
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+   NON-INFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY
+   CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS USE.
+
+9. GOVERNING LAW
+   This license is governed by the laws of India, including the Copyright Act,
+   1957 and the Information Technology Act, 2000. Courts in India have
+   jurisdiction over any dispute arising from it.
+
+10. THIRD-PARTY COMPONENTS
+    Third-party libraries, fonts and models included in the Software (for
+    example the IBM Plex Sans font and the openWakeWord models) remain under
+    their own licences. This license does not change their terms.
+
+Contact: open an issue at https://github.com/yeshwanthkumardomala/RattleApp/issues

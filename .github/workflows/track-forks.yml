@@ -1,0 +1,45 @@
+# Records every fork and star with the account that made it (licence enforcement, see LICENSE section 6).
+# Each event opens an issue labelled "fork-log" / "star-log", so the owner gets a notification.
+name: Track forks and stars
+
+on:
+  fork:
+  watch:
+    types: [started]
+
+permissions:
+  issues: write
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record the account
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const isFork = context.eventName === 'fork';
+            const who = context.payload.sender;
+            const fork = isFork ? context.payload.forkee : null;
+            const label = isFork ? 'fork-log' : 'star-log';
+            try {
+              await github.rest.issues.getLabel({ owner: context.repo.owner, repo: context.repo.repo, name: label });
+            } catch {
+              await github.rest.issues.createLabel({ owner: context.repo.owner, repo: context.repo.repo, name: label,
+                color: isFork ? 'b60205' : 'fbca04', description: 'Recorded automatically (LICENSE section 6)' });
+            }
+            const lines = [
+              `**${isFork ? 'Forked' : 'Starred'} by:** @${who.login}`,
+              `**Account ID:** ${who.id}`,
+              `**Account type:** ${who.type}`,
+              `**Profile:** ${who.html_url}`,
+              fork ? `**Fork:** ${fork.html_url}` : null,
+              `**Time (UTC):** ${new Date().toISOString()}`,
+              '',
+              'This repository is proprietary. Copying, building, modifying or redistributing it needs written permission, and credit is always required. See https://github.com/${context.repo.owner}/${context.repo.repo}/blob/main/LICENSE.',
+            ].filter(l => l !== null);
+            await github.rest.issues.create({
+              owner: context.repo.owner, repo: context.repo.repo,
+              title: `${isFork ? 'Fork' : 'Star'}: @${who.login} (ID ${who.id})`,
+              body: lines.join('\n'), labels: [label],
+            });
