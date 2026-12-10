@@ -4,13 +4,19 @@
 
 **Fast, private expense tracking for Android: log a spend in two seconds, without opening the app.**
 
+<a href="https://yeshwanthkumardomala.github.io/RattleApp/"><img src="https://img.shields.io/badge/%F0%9F%8C%90%20Visit%20the%20website%20%C2%B7%20try%20the%20live%20demo-10483B?style=for-the-badge" alt="Visit the Rattle website and try the live demo" height="44"></a>
+&nbsp;
+<a href="https://github.com/yeshwanthkumardomala/RattleApp/releases/latest"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for%20Android-1F6B57?style=for-the-badge" alt="Download Rattle for Android" height="44"></a>
+
+### 🌐 [yeshwanthkumardomala.github.io/RattleApp](https://yeshwanthkumardomala.github.io/RattleApp/)
+
 [![Latest release](https://img.shields.io/github/v/release/yeshwanthkumardomala/RattleApp?label=download&color=10483B)](https://github.com/yeshwanthkumardomala/RattleApp/releases/latest)
 ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
 ![Offline first](https://img.shields.io/badge/data-on%20your%20phone-10483B)
 ![License](https://img.shields.io/badge/license-proprietary-b60205)
 
-[Website](https://yeshwanthkumardomala.github.io/RattleApp/) · [Download the latest APK](https://github.com/yeshwanthkumardomala/RattleApp/releases/latest) · [What's new](https://github.com/yeshwanthkumardomala/RattleApp/releases) · [Build from source](#build-from-source)
+**[Website](https://yeshwanthkumardomala.github.io/RattleApp/)** · [Download the latest APK](https://github.com/yeshwanthkumardomala/RattleApp/releases/latest) · [What's new](https://github.com/yeshwanthkumardomala/RattleApp/releases) · [Build from source](#build-from-source)
 
 </div>
 
