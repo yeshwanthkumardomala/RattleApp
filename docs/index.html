@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rattle: log a spend in two seconds</title>
+<meta name="description" content="Rattle is a fast, private expense tracker for Android. Flick your phone twice and log a spend without opening the app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#1b1c1a;--muted:#5d625d;--bg:#f3f2ee;--card:#fff;--line:#e3e1da;--brand:#10483b;--brand-2:#1f6b57;--soft:#d9ebe3;--warn:#b3412e}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:"IBM Plex Sans",system-ui,sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+  a{color:var(--brand)}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+  nav{display:flex;align-items:center;justify-content:space-between;padding:20px 0}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;color:var(--brand);text-decoration:none}
+  .logo i{width:30px;height:30px;border-radius:9px;background:var(--brand);display:grid;place-items:center;color:#fff;font-style:normal;font-size:16px}
+  nav .links a{margin-left:22px;text-decoration:none;color:var(--muted);font-weight:500}
+  nav .links a:hover{color:var(--ink)}
+  .hero{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center;padding:40px 0 72px}
+  h1{font-size:clamp(36px,5vw,56px);line-height:1.08;margin:0 0 18px;letter-spacing:-.02em}
+  .lead{font-size:19px;color:var(--muted);max-width:520px;margin:0 0 28px}
+  .btn{display:inline-flex;align-items:center;gap:10px;background:var(--brand);color:#fff;text-decoration:none;font-weight:600;padding:15px 24px;border-radius:14px;border:0;font-size:16px;cursor:pointer;font-family:inherit}
+  .btn:hover{background:var(--brand-2)}
+  .btn.ghost{background:transparent;color:var(--brand);border:1.5px solid var(--brand)}
+  .meta{margin-top:14px;font-size:14px;color:var(--muted)}
+  /* phone demo */
+  .phone{width:300px;height:600px;margin:0 auto;border-radius:42px;background:#111;padding:12px;box-shadow:0 30px 60px -20px rgba(16,72,59,.45);position:relative}
+  .screen{width:100%;height:100%;border-radius:32px;background:var(--bg);overflow:hidden;position:relative;display:flex;flex-direction:column}
+  .scr-top{padding:26px 20px 10px}
+  .scr-top small{color:var(--muted);font-size:12px}
+  .total{font-size:34px;font-weight:700;letter-spacing:-.02em}
+  .bar{height:8px;background:var(--line);border-radius:6px;margin:10px 0 4px;overflow:hidden}
+  .bar b{display:block;height:100%;background:var(--brand);width:13%;transition:width .5s}
+  .left{font-size:12px;color:var(--muted)}
+  .list{flex:1;overflow:auto;padding:4px 14px 80px}
+  .row{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:10px 12px;margin:8px 0;animation:pop .35s ease}
+  .row .ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:16px;background:#f6e3df}
+  .row div{flex:1;font-size:14px}
+  .row div span{display:block;font-size:11px;color:var(--muted)}
+  .row strong{font-size:14px}
+  @keyframes pop{from{transform:translateY(-8px);opacity:0}to{transform:none;opacity:1}}
+  .shake{animation:shake .5s}
+  @keyframes shake{0%,100%{transform:rotate(0)}20%{transform:rotate(-6deg)}40%{transform:rotate(6deg)}60%{transform:rotate(-5deg)}80%{transform:rotate(4deg)}}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:24px 24px 0 0;padding:16px 18px 20px;transform:translateY(105%);transition:transform .35s cubic-bezier(.2,.8,.2,1);box-shadow:0 -10px 30px rgba(0,0,0,.12)}
+  .sheet.open{transform:none}
+  .sheet h4{margin:0 0 8px;font-size:14px;color:var(--muted);font-weight:500}
+  .amt{font-size:30px;font-weight:700;border:0;width:100%;font-family:inherit;outline:none;color:var(--ink);background:transparent}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 12px}
+  .chip{border:1.5px solid var(--line);background:#fff;border-radius:20px;padding:5px 11px;font-size:13px;cursor:pointer;font-family:inherit}
+  .chip.on{background:var(--soft);border-color:var(--brand);color:var(--brand)}
+  .sheet .btn{width:100%;justify-content:center;padding:12px}
+  .demo-ctrl{text-align:center;margin-top:18px}
+  .demo-ctrl p{font-size:14px;color:var(--muted);margin:8px 0 0}
+  /* sections */
+  section{padding:64px 0}
+  h2{font-size:32px;margin:0 0 10px;letter-spacing:-.01em}
+  .sub{color:var(--muted);margin:0 0 32px;max-width:620px}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}
+  .tab{border:0;background:var(--card);padding:10px 18px;border-radius:24px;font-weight:600;cursor:pointer;font-family:inherit;font-size:15px;color:var(--muted)}
+  .tab.on{background:var(--brand);color:#fff}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .card{background:var(--card);border-radius:20px;padding:22px;border:1px solid var(--line)}
+  .card .e{font-size:26px}
+  .card h3{margin:10px 0 6px;font-size:18px}
+  .card p{margin:0;color:var(--muted);font-size:15px}
+  .steps{counter-reset:s;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .step{background:var(--card);border-radius:20px;padding:22px;border:1px solid var(--line)}
+  .step::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--soft);color:var(--brand);font-weight:700;margin-bottom:10px}
+  .step h3{margin:0 0 6px;font-size:17px}.step p{margin:0;color:var(--muted);font-size:15px}
+  details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 20px;margin:10px 0}
+  summary{font-weight:600;cursor:pointer;list-style:none}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"+";float:right;color:var(--brand);font-size:20px;line-height:1}
+  details[open] summary::after{content:"–"}
+  details p{color:var(--muted);margin:10px 0 0}
+  .cta{background:var(--brand);color:#fff;border-radius:28px;padding:44px;text-align:center}
+  .cta h2{color:#fff}.cta p{color:#cfe3da}
+  .cta .btn{background:#fff;color:var(--brand)}
+  footer{padding:36px 0 48px;color:var(--muted);font-size:14px;text-align:center}
+  @media (max-width:860px){.hero{grid-template-columns:1fr;text-align:center}.lead{margin-left:auto;margin-right:auto}.grid,.steps{grid-template-columns:1fr}nav .links{display:none}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="logo" href="#"><i>₹</i>Rattle</a>
+    <div class="links"><a href="#demo">Try it</a><a href="#features">Features</a><a href="#install">Install</a><a href="#faq">FAQ</a></div>
+  </nav>
+
+  <div class="hero">
+    <div>
+      <h1>Log a spend in two seconds.</h1>
+      <p class="lead">Flick your phone twice and a small entry sheet opens over any app. Type the amount and you're done. Private, offline-first, made for UPI and cash.</p>
+      <a class="btn" id="dl" href="https://github.com/yeshwanthkumardomala/RattleApp/releases/latest">⬇ Download for Android</a>
+      <a class="btn ghost" href="#demo" style="margin-left:8px">Try the demo</a>
+      <div class="meta" id="ver">Free · Android 8.0+ · about 10 MB</div>
+    </div>
+
+    <div id="demo">
+      <div class="phone" id="phone">
+        <div class="screen">
+          <div class="scr-top">
+            <small>Spent this month</small>
+            <div class="total" id="total">₹2,640</div>
+            <div class="bar"><b id="barfill"></b></div>
+            <div class="left" id="left">₹17,360 left of ₹20,000</div>
+          </div>
+          <div class="list" id="list"></div>
+          <div class="sheet" id="sheet">
+            <h4>Quick entry</h4>
+            <input class="amt" id="amt" inputmode="decimal" placeholder="₹ 0" aria-label="Amount">
+            <div class="chips" id="chips"></div>
+            <button class="btn" id="save">Save</button>
+          </div>
+        </div>
+      </div>
+      <div class="demo-ctrl">
+        <button class="btn" id="flick">📳 Flick the phone</button>
+        <p>Tap to simulate the double flick, then log a spend.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <h2>Everything in one quick app</h2>
+    <p class="sub">Built around the moment right after you pay, with the tools to understand where the money went.</p>
+    <div class="tabs" id="tabs"></div>
+    <div class="grid" id="grid"></div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2>Install in a minute</h2>
+    <p class="sub">Rattle is distributed directly from GitHub. Every update installs over the last one and keeps your data.</p>
+    <div class="steps">
+      <div class="step"><h3>Download</h3><p>Get the latest <b>Rattle_vX.Y.Z.apk</b> from the Releases page.</p></div>
+      <div class="step"><h3>Install</h3><p>Open the file and allow your browser to install apps when Android asks.</p></div>
+      <div class="step"><h3>Allow once</h3><p>On Android 13+, open <b>App info → ⋮ → Allow restricted settings</b> to enable SMS and shortcuts.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <details><summary>Is my data uploaded anywhere?</summary><p>No. Entries stay on your phone. Google Sheets sync is optional and goes only to a sheet you own. There are no ads, no analytics and no account.</p></details>
+    <details><summary>Will an update erase my entries?</summary><p>No. Every release uses the same app id and signing key and upgrades the database in place. Rattle also keeps a safety copy after each update. For extra safety, make an encrypted backup from Settings.</p></details>
+    <details><summary>How do updates arrive?</summary><p>Rattle checks GitHub when you open it and once a day. It shows the newest version on Home and in Settings, verifies the download's SHA-256 checksum, and installs only when you tap.</p></details>
+    <details><summary>My phone has no motion sensor. Can I still use the shortcut?</summary><p>Yes. Press volume up and down together, twice, with the screen on. The home-screen widget, Quick Settings tile and floating button also open Quick entry.</p></details>
+    <details><summary>Can two people share expenses?</summary><p>Yes, with Together. Each phone logs under its own name in a shared Google Sheet. The Ledger can show just yours, your partner's, or everyone's merged, with "You vs Others" totals.</p></details>
+    <details><summary>Can I use the code?</summary><p>Rattle is proprietary. You may use the official app. Copying, modifying or redistributing the code needs written permission, and credit is always required. See the <a href="https://github.com/yeshwanthkumardomala/RattleApp/blob/main/LICENSE">license</a>.</p></details>
+  </div>
+</section>
+
+<div class="wrap">
+  <div class="cta">
+    <h2>Stop forgetting where the money went.</h2>
+    <p>Free for personal use. About 10 MB.</p>
+    <a class="btn" href="https://github.com/yeshwanthkumardomala/RattleApp/releases/latest">⬇ Download Rattle</a>
+  </div>
+</div>
+
+<footer>
+  © 2026 Yeshwanth Kumar Domala (DYK). All rights reserved. ·
+  <a href="https://github.com/yeshwanthkumardomala/RattleApp">GitHub</a> ·
+  <a href="https://github.com/yeshwanthkumardomala/RattleApp/blob/main/LICENSE">License</a>
+</footer>
+
+<script>
+  // ---- demo
+  const CATS = [["Food","🍽️"],["Transport","🛺"],["Shopping","🛍️"],["Bills","🧾"],["Fun","🎬"]];
+  const BUDGET = 20000;
+  let spent = 2640, cat = 0;
+  const items = [["Tea","Food","🍽️",20,"Today"],["Electricity","Bills","🧾",1200,"Today"],["Dinner at beach","Food","🍽️",900,"Yesterday"],["Swiggy","Food","🍽️",450,"Yesterday"]];
+  const inr = n => "₹" + n.toLocaleString("en-IN");
+  const $ = id => document.getElementById(id);
+  function row([t,c,e,a,d]){const r=document.createElement("div");r.className="row";r.innerHTML=`<span class="ic">${e}</span><div>${t}<span>${c} · ${d}</span></div><strong>${inr(a)}</strong>`;return r}
+  function render(){ $("total").textContent=inr(spent); $("left").textContent=`${inr(Math.max(BUDGET-spent,0))} left of ${inr(BUDGET)}`; $("barfill").style.width=Math.min(100,spent/BUDGET*100)+"%"; }
+  items.forEach(i=>$("list").appendChild(row(i))); render();
+  CATS.forEach(([c,e],i)=>{const b=document.createElement("button");b.className="chip"+(i?"":" on");b.textContent=e+" "+c;b.onclick=()=>{cat=i;[...$("chips").children].forEach((x,j)=>x.classList.toggle("on",j===i))};$("chips").appendChild(b)});
+  $("flick").onclick=()=>{const p=$("phone");p.classList.remove("shake");void p.offsetWidth;p.classList.add("shake");if(navigator.vibrate)navigator.vibrate([40,60,40]);setTimeout(()=>{$("sheet").classList.add("open");$("amt").focus({preventScroll:true})},450)};
+  function save(){const a=Math.round(parseFloat($("amt").value));if(!a||a<=0){$("amt").focus();return}spent+=a;const [c,e]=CATS[cat];$("list").prepend(row([c,c,e,a,"Just now"]));$("amt").value="";$("sheet").classList.remove("open");render()}
+  $("save").onclick=save; $("amt").addEventListener("keydown",e=>{if(e.key==="Enter")save()});
+
+  // ---- features
+  const F = {
+    "Capture":[["📳","Double flick","Flick your wrist twice: Quick entry opens over any app. Walking and running are ignored."],["🔊","Volume keys","Press volume up and down together, twice. For phones without a motion sensor."],["💬","Bank SMS & UPI","Payment messages become suggested entries. ATM withdrawals count as transfers, not spending."],["🧾","Receipts","Share a bill or UPI screenshot to Rattle and it reads the amount on the phone."],["🎙️","Wake word","Say the phrase and Quick entry opens. Audio never leaves the phone."],["🧩","Widget & tile","Today's total on your home screen, and a Quick Settings tile."]],
+    "Understand":[["📊","Trends","Day by day, six-month trend and month-vs-month comparison."],["🎯","Budgets","Alerts at 80% and 100%, plus a safe amount per day."],["💰","Goals","Savings goals with monthly targets."],["🔁","Recurring","Spots repeating payments and reminds you of bills, with one-tap Paid."],["✈️","Trips & splits","Track a trip's spending and who owes what."],["📄","Reports","Monthly PDF, Excel and CSV export."]],
+    "Share & sync":[["👥","Together","Two people, one ledger. See yours, theirs, or everyone merged with You vs Others totals."],["🗂️","Google Sheets","Two-way sync with a sheet you own."],["💻","PC app","Use Rattle in your browser, linked by a private Rattle ID."]],
+    "Safety":[["🔒","App lock","Fingerprint or screen lock; hidden from screenshots while locked."],["🛟","Backups","Password-protected backup files, and an automatic safety copy after every update."],["✅","Verified updates","Every update is checked against its SHA-256 checksum before installing."]]
+  };
+  function show(k){ $("grid").innerHTML = F[k].map(([e,t,d])=>`<div class="card"><div class="e">${e}</div><h3>${t}</h3><p>${d}</p></div>`).join(""); [...$("tabs").children].forEach(b=>b.classList.toggle("on",b.textContent===k)); }
+  Object.keys(F).forEach(k=>{const b=document.createElement("button");b.className="tab";b.textContent=k;b.onclick=()=>show(k);$("tabs").appendChild(b)}); show("Capture");
+
+  // ---- live version and direct download link
+  fetch("https://api.github.com/repos/yeshwanthkumardomala/RattleApp/contents/version.json?ref=v3",{headers:{Accept:"application/vnd.github.raw"}})
+    .then(r=>r.ok?r.json():Promise.reject()).then(v=>{ $("ver").textContent=`Version ${v.versionName} · Free · Android 8.0+ · about 10 MB`; $("dl").href=v.downloadUrl; $("dl").textContent=`⬇ Download Rattle ${v.versionName}`; })
+    .catch(()=>{});
+</script>
+</body>
+</html>
