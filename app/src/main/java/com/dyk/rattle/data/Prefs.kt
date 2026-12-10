@@ -21,6 +21,9 @@ object Prefs {
 
     private fun read() = Settings(
         theme = sp.getString("theme", "system")!!,
+        accent = sp.getString("accent", "green")!!,
+        appIcon = sp.getString("app_icon", "green")!!,
+        tourDone = sp.getBoolean("tour_done", false),
         currency = sp.getString("currency", "₹")!!,
         shakeOn = sp.getBoolean("shake_on", false),
         shakeStyle = sp.getInt("shake_style", 0),
@@ -66,6 +69,9 @@ object Prefs {
 }
 
 data class Settings(
+    val accent: String = "green",          // green | midnight | saffron
+    val appIcon: String = "green",         // launcher icon variant
+    val tourDone: Boolean = false,         // first-launch intro shown
     val theme: String = "system",          // system | light | dark
     val currency: String = "₹",
     val shakeOn: Boolean = false,

@@ -1,5 +1,6 @@
 package com.dyk.rattle.ui.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -109,6 +110,33 @@ fun SettingsScreen(pad: PaddingValues, app: AppActions) {
             }
             Divider()
             Column(Modifier.padding(Space.l)) {
+                Text("Colour", style = MaterialTheme.typography.bodyLarge)
+                Spacer(Modifier.size(Space.s))
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    com.dyk.rattle.ui.theme.Accents.all.forEachIndexed { i, (k, label) ->
+                        SegmentedButton(selected = s.accent == k, onClick = { Prefs.edit { putString("accent", k) } },
+                            shape = SegmentedButtonDefaults.itemShape(i, 3), label = { Text(label, maxLines = 1) },
+                            icon = { androidx.compose.foundation.layout.Box(Modifier.size(12.dp).colourDot(com.dyk.rattle.ui.theme.Accents.swatch(k))) })
+                    }
+                }
+            }
+            Divider()
+            Column(Modifier.padding(Space.l)) {
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                Text("App icon", style = MaterialTheme.typography.bodyLarge)
+                Text("Your home screen may take a few seconds to show the new icon. If the old one stays, add Rattle to the home screen again.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.size(Space.s))
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    com.dyk.rattle.system.AppIcon.all.forEachIndexed { i, (k, label) ->
+                        SegmentedButton(selected = s.appIcon == k, onClick = { if (s.appIcon != k) { com.dyk.rattle.system.AppIcon.set(ctx, k); Prefs.edit { putString("app_icon", k) } } },
+                            shape = SegmentedButtonDefaults.itemShape(i, 3), label = { Text(label, maxLines = 1) },
+                            icon = { androidx.compose.foundation.layout.Box(Modifier.size(12.dp).colourDot(com.dyk.rattle.ui.theme.Accents.swatch(k))) })
+                    }
+                }
+            }
+            Divider()
+            Column(Modifier.padding(Space.l)) {
                 Text("Currency symbol", style = MaterialTheme.typography.bodyLarge)
                 Spacer(Modifier.size(Space.s))
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -133,3 +161,8 @@ fun SettingsScreen(pad: PaddingValues, app: AppActions) {
 
 @Composable
 internal fun Divider() = HorizontalDivider(Modifier.padding(start = Space.l), color = MaterialTheme.colorScheme.outlineVariant)
+
+
+/** Small round colour dot for the colour / icon pickers. */
+private fun Modifier.colourDot(c: androidx.compose.ui.graphics.Color): Modifier =
+    this.then(Modifier.background(c, androidx.compose.foundation.shape.CircleShape))

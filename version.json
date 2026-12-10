@@ -1,7 +1,7 @@
 {
-  "versionCode": 113,
-  "versionName": "3.6.0",
-  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.6.0/Rattle_v3.6.0.apk",
-  "sha256": "16b2b047b0ce29b316ca975474e602cf1379fe9002ac866aca3a655fbfe6c775",
-  "releaseNotes": "Built-in calculator (Home calculator icon, or Settings > Calculator): brackets, shop-style percent (500+18% = 590), history for reference, copy, and log the result as an expense in one tap."
+  "versionCode": 114,
+  "versionName": "3.7.0",
+  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.7.0/Rattle_v3.7.0.apk",
+  "sha256": "444bc755411624f9721be250db9f9a57a8216d93cfdb1b6bb6728a08df666d21",
+  "releaseNotes": "New: a 4-screen intro tour (replay it from Help), colour themes and app icons (Rupee green, Midnight, Saffron) in Settings > Appearance, and reports for any dates: pick 7, 30, 90 days or your own range (up to a year) for a PDF with day-by-day and category graphs, biggest spends and every entry, or a CSV. After this update, if the home-screen icon disappears, add Rattle again from the app list."
 }
