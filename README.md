@@ -100,6 +100,10 @@ version.json            In-app update channel.
 google_sheets_code.js   Apps Script for Google Sheets and the PC app.
 ```
 
+## Project status
+
+Current version, release history, what still needs testing, pending work and Play Store readiness: see [STATUS.md](STATUS.md).
+
 ## Release process
 
 1. Bump `versionCode` and `versionName` in `app/build.gradle.kts` (the version code always goes up).
