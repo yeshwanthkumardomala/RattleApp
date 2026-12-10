@@ -1,7 +1,7 @@
 {
-  "versionCode": 102,
-  "versionName": "3.2.0",
-  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.2.0/Rattle_v3.2.0.apk",
-  "sha256": "90ee5b2a224ad9b05a1575e7458b33d0f80175541ee2f4fa09da46e8364c1e44",
-  "releaseNotes": "Favourites (one-tap), savings goals, recurring-payment suggestions, 6-month trend and month-vs-month charts on phone and PC, goals synced with the PC, sync every 30 minutes."
+  "versionCode": 103,
+  "versionName": "3.2.1",
+  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.2.1/Rattle_v3.2.1.apk",
+  "sha256": "2b7a41d762fd7adfe76bb12621319cd68775ed429a82167e604f82770a1c660d",
+  "releaseNotes": "Lower battery use: screen-off shake uses the phone's batched wake-up sensor instead of a CPU wake lock, wake word skips quiet audio and stops re-allocating models, Sheets sync hourly and only when battery is not low. Moto chop torch gesture opens Quick entry."
 }

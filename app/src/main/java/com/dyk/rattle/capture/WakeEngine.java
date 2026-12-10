@@ -39,6 +39,9 @@ public final class WakeEngine {
     private final float[][] embBuf = new float[EMB_WIN][EMB];
     private int embCount = 0;
     private long lastFire = 0;
+    private float[][] melIn; private float[][][][] melOut;
+    private final float[][][][] embIn = new float[1][MEL_WIN][MEL][1];
+    private final float[][][][] embOut = new float[1][1][1][EMB];
 
     public WakeEngine(Context c, Callback cb) throws Exception {
         this.c = c.getApplicationContext();
@@ -94,7 +97,7 @@ public final class WakeEngine {
                 int n = 0;
                 while (n < CHUNK && running) { int r = rec.read(chunk, n, CHUNK - n); if (r <= 0) break; n += r; }
                 if (n < CHUNK) continue;
-                float score = feed(chunk);
+                float score = gatedFeed(chunk);
                 long now = System.currentTimeMillis();
                 if (score >= THRESHOLD && now - lastFire > COOLDOWN_MS) {
                     lastFire = now;
@@ -114,18 +117,46 @@ public final class WakeEngine {
         }
     }
 
+    // Silence gate: in a quiet room the three models are skipped. The last ~1.6 s of audio is kept and replayed
+    // through the models when sound starts, so the first word of the phrase is never lost.
+    static final int PREROLL = 20, QUIET_RMS = 120, HOLD_CHUNKS = 25; // 25 x 80 ms = 2 s of models after the last sound
+    private final short[][] pre = new short[PREROLL][CHUNK];
+    private int preN = 0, preHead = 0, loud = 0;
+
+    private float gatedFeed(short[] chunk) {
+        double sum = 0; for (short v : chunk) sum += (double) v * v;
+        boolean sound = Math.sqrt(sum / chunk.length) > QUIET_RMS;
+        if (sound) loud = HOLD_CHUNKS;
+        if (loud > 0) {
+            float best = 0;
+            if (preN > 0) { // coming out of silence: replay what was held back, oldest first
+                for (int k = 0; k < preN; k++) best = Math.max(best, feed(pre[(preHead + k) % PREROLL]));
+                preN = 0;
+            }
+            if (!sound) loud--;
+            return Math.max(best, feed(chunk));
+        }
+        System.arraycopy(chunk, 0, pre[(preHead + preN) % PREROLL], 0, CHUNK);
+        if (preN < PREROLL) preN++; else preHead = (preHead + 1) % PREROLL;
+        return 0;
+    }
+
     /** One 80 ms chunk in, wake score out (0 until there is enough context). Visible for tests. */
     float feed(short[] chunk) {
         // slide raw audio: keep the 480-sample context in front of the new chunk
         System.arraycopy(audio, CHUNK, audio, 0, MEL_CTX);
         System.arraycopy(chunk, 0, audio, MEL_CTX, CHUNK);
-        float[][] in = new float[1][audio.length];
+        if (melIn == null) { // shapes never change: size the model once instead of every 80 ms
+            melIn = new float[1][audio.length];
+            mel.resizeInput(0, new int[]{1, audio.length});
+            mel.allocateTensors();
+            int[] os = mel.getOutputTensor(0).shape(); // [1,1,frames,32]
+            melOut = new float[1][1][os[os.length - 2]][MEL];
+        }
+        float[][] in = melIn;
         for (int i = 0; i < audio.length; i++) in[0][i] = audio[i]; // model expects int16-range floats
-        mel.resizeInput(0, new int[]{1, audio.length});
-        mel.allocateTensors();
-        int[] os = mel.getOutputTensor(0).shape(); // [1,1,frames,32]
-        int frames = os[os.length - 2];
-        float[][][][] out = new float[1][1][frames][MEL];
+        int frames = melOut[0][0].length;
+        float[][][][] out = melOut;
         mel.run(in, out);
         for (int f = 0; f < frames; f++) {
             float[] row = melBuf[0];
@@ -135,10 +166,10 @@ public final class WakeEngine {
             melCount++;
         }
         if (melCount < MEL_WIN) return 0;
-        float[][][][] ein = new float[1][MEL_WIN][MEL][1];
+        float[][][][] ein = embIn;
         int base = melBuf.length - MEL_WIN;
         for (int i = 0; i < MEL_WIN; i++) for (int k = 0; k < MEL; k++) ein[0][i][k][0] = melBuf[base + i][k];
-        float[][][][] eout = new float[1][1][1][EMB];
+        float[][][][] eout = embOut;
         emb.run(ein, eout);
         float[] row = embBuf[0];
         System.arraycopy(embBuf, 1, embBuf, 0, EMB_WIN - 1);

@@ -25,7 +25,8 @@ object Prefs {
         shakeOn = sp.getBoolean("shake_on", false),
         shakeStyle = sp.getInt("shake_style", 0),
         shakeSensitivity = sp.getInt("shake_sens", 1),
-        avoidMotoChop = sp.getBoolean("avoid_moto_chop", isMoto()),
+        avoidMotoChop = sp.getBoolean("avoid_moto_chop2", false),
+        motoTorch = sp.getBoolean("moto_torch", isMoto()),
         shakeVibrate = sp.getBoolean("shake_vibrate", true),
         smsOn = sp.getBoolean("sms_on", false),
         notifOn = sp.getBoolean("notif_on", false),
@@ -68,6 +69,7 @@ data class Settings(
     val shakeStyle: Int = 0,               // ShakeDetector.STYLE_*
     val shakeSensitivity: Int = 1,         // 0 low, 1 medium, 2 high
     val avoidMotoChop: Boolean = false,
+    val motoTorch: Boolean = false,      // Moto "chop" torch -> torch off + Quick entry
     val shakeVibrate: Boolean = true,
     val smsOn: Boolean = false,
     val notifOn: Boolean = false,

@@ -23,7 +23,7 @@ import com.dyk.rattle.data.Source
 
 /**
  * Listens for the shake gesture while the screen is on (including the lock screen) and opens
- * Quick entry. Stops listening when the screen turns off, so it costs almost no battery.
+ * Quick entry. Screen on: plain sensor. Screen off (optional): batched wake-up sensor, no wake lock.
  */
 class GestureService : Service(), SensorEventListener {
     companion object {
@@ -57,24 +57,55 @@ class GestureService : Service(), SensorEventListener {
     private var bubble: Bubble? = null
 
     private var cpu: PowerManager.WakeLock? = null
+    @Volatile private var lastMotion = 0L
+    @Volatile private var lastOpen = 0L
+    private var torchCb: android.hardware.camera2.CameraManager.TorchCallback? = null
+
+    /** Moto Actions turns the torch on with a double chop. Catch that, turn the torch off again and open Quick entry. */
+    private fun watchTorch(on: Boolean) {
+        val cm = getSystemService(android.hardware.camera2.CameraManager::class.java) ?: return
+        if (!on) { torchCb?.let { cm.unregisterTorchCallback(it) }; torchCb = null; return }
+        if (torchCb != null) return
+        val cb = object : android.hardware.camera2.CameraManager.TorchCallback() {
+            override fun onTorchModeChanged(id: String, enabled: Boolean) {
+                if (!enabled || !Prefs.now.motoTorch || testing) return
+                if (SystemClock.elapsedRealtime() - lastMotion > 3000) return // torch turned on from the shade/app, not a chop
+                try { cm.setTorchMode(id, false) } catch (_: Exception) {}
+                triggered()
+            }
+        }
+        cm.registerTorchCallback(cb, android.os.Handler(android.os.Looper.getMainLooper()))
+        torchCb = cb
+    }
 
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             when (i.action) {
                 Intent.ACTION_SCREEN_OFF -> {
                     if (Prefs.now.screenOff) {
-                        // keep the CPU awake (screen stays off) so the gesture / wake word still work in the pocket or on the desk
-                        if (cpu == null) cpu = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Rattle:listen").apply { setReferenceCounted(false) }
-                        cpu?.acquire(8 * 60 * 60 * 1000L)
+                        // Shake: hardware-batched wake-up sensor, so the phone can sleep between batches (no wake lock).
+                        // Wake word (or a phone without wake-up sensors) still needs the CPU awake.
+                        stopListening()
+                        if (Prefs.now.shakeOn) startListening(batched = true)
+                        if (wake != null || (Prefs.now.shakeOn && !listeningBatched)) holdCpu()
                     } else { stopListening(); wake?.pause() }
                 }
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
                     cpu?.let { if (it.isHeld) it.release() }
-                    if (Prefs.now.shakeOn) startListening(); wake?.resume()
+                    if (Prefs.now.shakeOn) { stopListening(); startListening(batched = false) }
+                    wake?.resume()
                 }
             }
         }
     }
+
+    private fun holdCpu() {
+        if (cpu == null) cpu = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Rattle:listen").apply { setReferenceCounted(false) }
+        cpu?.acquire(10 * 60 * 1000L) // renewed every few minutes below, so a crash can never leave it held for hours
+        handler.removeCallbacks(renew); handler.postDelayed(renew, 9 * 60 * 1000L)
+    }
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val renew = Runnable { if (!(getSystemService(POWER_SERVICE) as PowerManager).isInteractive) holdCpu() }
 
     /** Opens Quick entry: over the current app, or (screen off / locked) by waking the phone. */
     private fun openQuick(source: String, mode: String? = null) {
@@ -116,7 +147,8 @@ class GestureService : Service(), SensorEventListener {
         val micOk = goForeground()
         configure()
         val interactive = (getSystemService(POWER_SERVICE) as PowerManager).isInteractive
-        if (s.shakeOn && (interactive || s.screenOff)) startListening() else if (!s.shakeOn) stopListening()
+        if (s.shakeOn && (interactive || s.screenOff)) startListening(batched = !interactive) else if (!s.shakeOn) stopListening()
+        watchTorch(s.shakeOn && s.motoTorch)
         // wake word (offline). Needs the mic type above; when Android refuses it (started from background) it waits for the next app open.
         if (s.wakeOn && micOk) {
             if (wake == null) wake = try { WakeEngine(this) { onWakeWord() } } catch (_: Throwable) { null }
@@ -140,14 +172,21 @@ class GestureService : Service(), SensorEventListener {
         detector.threshold = ShakeDetector.SENS[s.shakeSensitivity.coerceIn(0, 2)]
         detector.avoidMotoChop = s.avoidMotoChop
         detector.reset()
-        if (listening) { stopListening(); startListening() }
+        if (listening) { val b = listeningBatched; stopListening(); startListening(b) }
     }
 
-    private fun startListening() {
+    private var listeningBatched = false
+
+    /** [batched]: wake-up sensor + 300 ms hardware FIFO (screen off), the CPU wakes ~3x a second instead of 50x. */
+    private fun startListening(batched: Boolean = false) {
         if (listening) return
-        val acc = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
-        sm.registerListener(this, acc, SensorManager.SENSOR_DELAY_GAME)
-        if (detector.style == ShakeDetector.STYLE_TWIST) sm.getDefaultSensor(Sensor.TYPE_GYROSCOPE)?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+        fun sensor(type: Int): Sensor? = (if (batched) sm.getDefaultSensor(type, true) else null) ?: sm.getDefaultSensor(type)
+        val acc = sensor(Sensor.TYPE_ACCELEROMETER) ?: return
+        val useBatch = batched && acc.isWakeUpSensor
+        val latency = if (useBatch) 300_000 else 0
+        sm.registerListener(this, acc, SensorManager.SENSOR_DELAY_GAME, latency)
+        if (detector.style == ShakeDetector.STYLE_TWIST) sensor(Sensor.TYPE_GYROSCOPE)?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME, if (useBatch && it.isWakeUpSensor) latency else 0) }
+        listeningBatched = useBatch
         listening = true
     }
 
@@ -159,12 +198,13 @@ class GestureService : Service(), SensorEventListener {
     }
 
     override fun onSensorChanged(e: SensorEvent) {
-        val t = SystemClock.elapsedRealtime()
+        val t = e.timestamp / 1_000_000L // event time (same clock as elapsedRealtime), correct even when events arrive in batches
         val fired = when (e.sensor.type) {
             Sensor.TYPE_ACCELEROMETER -> detector.onAccel(e.values[0], e.values[1], e.values[2], t)
             Sensor.TYPE_GYROSCOPE -> detector.onGyro(e.values[0], e.values[1], e.values[2], t)
             else -> false
         }
+        if (e.sensor.type == Sensor.TYPE_ACCELEROMETER && detector.lastStrength > detector.threshold * 0.6f) lastMotion = t
         if (fired) triggered()
     }
 
@@ -172,14 +212,19 @@ class GestureService : Service(), SensorEventListener {
 
     private fun triggered() {
         if (testing || !Prefs.now.shakeOn) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastOpen < 2500) return // shake and Moto torch can both fire for one gesture
+        lastOpen = now
         if (Prefs.now.shakeVibrate) vibrate(this)
         openQuick(Source.SHAKE)
     }
 
     override fun onDestroy() {
         stopListening()
+        watchTorch(false)
         wake?.stop(); wake = null
         bubble?.hide(); bubble = null
+        handler.removeCallbacks(renew)
         cpu?.let { if (it.isHeld) it.release() }
         try { unregisterReceiver(screen) } catch (_: Exception) {}
         super.onDestroy()

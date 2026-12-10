@@ -43,13 +43,13 @@ import java.time.YearMonth
 
 private val bg = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-/** Every 30 minutes when online: two-way Google Sheets / PC sync. */
+/** Hourly when online and battery is not low: two-way Google Sheets / PC sync. */
 class SyncWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
     companion object {
         fun schedule(c: Context) {
-            val req = PeriodicWorkRequestBuilder<SyncWorker>(Duration.ofMinutes(30))
-                .setConstraints(androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build()).build()
-            WorkManager.getInstance(c).enqueueUniquePeriodicWork("sheets_sync", ExistingPeriodicWorkPolicy.KEEP, req)
+            val req = PeriodicWorkRequestBuilder<SyncWorker>(Duration.ofMinutes(60))
+                .setConstraints(androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build()).build()
+            WorkManager.getInstance(c).enqueueUniquePeriodicWork("sheets_sync", ExistingPeriodicWorkPolicy.UPDATE, req)
         }
     }
     override suspend fun doWork(): Result {

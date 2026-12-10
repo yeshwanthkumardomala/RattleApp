@@ -173,9 +173,9 @@ fun CaptureScreen(onBack: () -> Unit) {
                         }
                     }
                     Divider()
-                    SwitchRow("Ignore Moto chop gesture", s.avoidMotoChop, { Prefs.edit { putBoolean("avoid_moto_chop", it) }; restartService() },
-                        if (Prefs.isMoto()) "Recommended on this Motorola: Moto's \"chop twice\" torch won't also open Quick entry"
-                        else "For Motorola phones that use \"chop twice\" for the torch")
+                    SwitchRow("Moto chop opens Rattle", s.motoTorch, { Prefs.edit { putBoolean("moto_torch", it) }; restartService() },
+                        if (Prefs.isMoto()) "Recommended on this Motorola: when Moto's \"chop twice\" turns the torch on, Rattle turns it off and opens Quick entry"
+                        else "Only for Motorola phones with the Quick flashlight gesture")
                     Divider()
                     SwitchRow("Vibrate when it opens", s.shakeVibrate, { Prefs.edit { putBoolean("shake_vibrate", it) } })
                     Divider()
