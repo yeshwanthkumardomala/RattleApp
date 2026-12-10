@@ -1,5 +1,6 @@
 package com.dyk.rattle.ui.settings
 
+import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -71,6 +72,8 @@ fun SettingsScreen(pad: PaddingValues, app: AppActions) {
             NavRow("Categories", "Rename, recolour, add your own", Icons.Rounded.Sell, onClick = { app.go(Sub.CATEGORIES) })
             Divider()
             NavRow("Budgets", "Monthly limit overall and per category", Icons.Rounded.TrackChanges, onClick = { app.go(Sub.BUDGETS) })
+            Divider()
+            NavRow("Calculator", "Quick sums, GST, discounts and splits", Icons.Rounded.Calculate, onClick = { app.go(Sub.CALC) })
         }
 
         Group("Sync & data") {

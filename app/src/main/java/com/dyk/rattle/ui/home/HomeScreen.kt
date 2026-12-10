@@ -1,5 +1,6 @@
 package com.dyk.rattle.ui.home
 
+import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
@@ -92,8 +93,14 @@ fun HomeScreen(pad: PaddingValues, app: AppActions) {
         // ---- headline
         item {
             Column(Modifier.padding(horizontal = Space.page).padding(top = Space.xl)) {
-                Text(Periods.monthLabel(YearMonth.now(Periods.zone)), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.size(Space.xs))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(Periods.monthLabel(YearMonth.now(Periods.zone)), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f))
+                    IconButton(onClick = { app.go(com.dyk.rattle.ui.Sub.CALC) }) {
+                        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Calculate, contentDescription = "Calculator",
+                            tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
                 Text("Spent this month", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val t = data?.totals
                 Text(Money.format(t?.month ?: 0, cur), style = MaterialTheme.typography.displayMedium.tabular,

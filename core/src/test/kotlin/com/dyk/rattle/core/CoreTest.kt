@@ -127,6 +127,15 @@ class CoreTest {
         assertTrue(Together.isTheirs("Phone", "Ravi", false))
     }
 
+    @Test fun calculatorFull() {
+        fun e(x: String) = Calc.evaluate(x)
+        assertEquals(14.0, e("2+3*4")); assertEquals(20.0, e("(2+3)*4")); assertEquals(20.0, e("(2+3)×4"))
+        assertEquals(590.0, e("500+18%")); assertEquals(450.0, e("500-10%")); assertEquals(36.0, e("200×18%"))
+        assertEquals(0.5, e("50%")); assertEquals(-5.0, e("-(2+3)")); assertEquals(150.0, e("450÷3"))
+        assertEquals(1250.5, e("1,250.5")); assertEquals(5.0, e("(2+3")) // unclosed bracket is closed
+        assertNull(e("5/0")); assertNull(e("5+")); assertNull(e("()")); assertNull(e("2)"))
+    }
+
     @Test fun shakeCooldown() {
         val d = ShakeDetector()
         var t = 0L
