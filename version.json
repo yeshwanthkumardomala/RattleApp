@@ -1,7 +1,7 @@
 {
-  "versionCode": 7,
-  "versionName": "2.5.0",
-  "releaseDate": "2026-08-31",
-  "releaseNotes": "• High-Precision Multi-Pass Bill & Receipt OCR Engine (Indian GST, restaurant taxes, supermarket savings, pharmacy & thermal bills)\n• Automatic Net Payable / True Total matching with merchant & category auto-detection\n• Full UI/UX Color Palette Customizer (6 Presets + Custom Hex Picker)\n• Upgraded Voice Wake-Word Engine with Instant Ledger Quick Entry\n• Ultra-Compact Edge Side Widget & OnePlus 13 O-Haptics",
-  "downloadUrl": "https://raw.githubusercontent.com/yeshwanthkumardomala/RattleApp/main/Rattle.apk"
+  "versionCode": 104,
+  "versionName": "3.3.0",
+  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.3.0/Rattle_v3.3.0.apk",
+  "sha256": "994d7d0e725e15b7256480224df0c229b666925d8891c971d34d48091768950f",
+  "releaseNotes": "Volume up + down pressed together twice opens Quick entry (optional: Settings > Capture, then turn on Rattle volume shortcut in Accessibility). Includes the 3.2.1 battery work."
 }

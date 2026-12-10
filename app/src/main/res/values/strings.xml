@@ -1,8 +1,12 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Rattle</string>
-    <string name="shortcut_quick_add_short">Log Expense</string>
-    <string name="shortcut_quick_add_long">Quick Add Expense</string>
-    <string name="shortcut_quick_add_disabled">Quick Add is disabled</string>
-    <string name="widget_description">1-Tap Quick Expense Entry</string>
+    <string name="quick_entry">Quick entry</string>
+    <string name="volume_key_desc">Lets Rattle notice when you press volume up and down together twice, so it can open Quick entry. Rattle does not read your screen.</string>
+    <string name="tile_label">Add expense</string>
+    <string name="shortcut_add">Add expense</string>
+    <string name="shortcut_ledger">Ledger</string>
+    <string name="shortcut_voice">Voice add</string>
+    <string name="shortcut_scan">Scan receipt</string>
+    <string name="widget_desc">Today and month totals with an Add button</string>
+    <string name="share_label">Add to Rattle</string>
 </resources>
