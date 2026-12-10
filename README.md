@@ -8,6 +8,7 @@
 ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
 ![Offline first](https://img.shields.io/badge/data-on%20your%20phone-10483B)
+![License](https://img.shields.io/badge/license-proprietary-b60205)
 
 [Download the latest APK](https://github.com/yeshwanthkumardomala/RattleApp/releases/latest) · [What's new](https://github.com/yeshwanthkumardomala/RattleApp/releases) · [Build from source](#build-from-source)
 
@@ -105,6 +106,15 @@ google_sheets_code.js   Apps Script for Google Sheets and the PC app.
 2. Run the tests and build the release APK.
 3. Publish a GitHub release `vX.Y.Z` with the APK attached.
 4. Update `version.json` (version, download URL, SHA-256, notes) on the `v3` branch. Installed apps pick it up from there.
+
+## License
+
+**Proprietary. All rights reserved.** See [LICENSE](LICENSE).
+
+- You may install and use the official app from [Releases](https://github.com/yeshwanthkumardomala/RattleApp/releases) for personal use.
+- Copying, building, modifying, redistributing or any commercial use of the code, designs or assets requires **prior written permission**. Ask by opening an issue titled "Licence request" with your name, GitHub username and ID, contact e-mail and purpose.
+- **Credit is always required**: "Based on Rattle by Yeshwanth Kumar Domala (DYK)", with a link to this repository.
+- Forks and stars are recorded automatically with the account name and ID.
 
 ## Author
 
