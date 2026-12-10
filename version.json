@@ -1,7 +1,7 @@
 {
-  "versionCode": 110,
-  "versionName": "3.4.4",
-  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.4.4/Rattle_v3.4.4.apk",
-  "sha256": "67cbe62beee2a5dff5d46009db735c9d0335c349aebfa88d6af1742b8ba46068",
-  "releaseNotes": "Updates always go to the newest version: Rattle reads the version list directly from GitHub (no stale cache), re-checks when you open About and updates, and checks again right before downloading, so it never installs a version in between."
+  "versionCode": 111,
+  "versionName": "3.4.5",
+  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.4.5/Rattle_v3.4.5.apk",
+  "sha256": "5d877adad2ba65723dcef4d944a582ab0573031edea921f663e4b6bfeac3ec7d",
+  "releaseNotes": "Privacy Policy, Terms of Use and License are now linked in Settings > About, and the in-app privacy summary is more precise."
 }

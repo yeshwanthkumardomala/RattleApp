@@ -330,10 +330,20 @@ fun AboutScreen(onBack: () -> Unit) {
             listOf(
                 "Your ledger is stored only on this phone.",
                 "Bank SMS and payment-app alerts are read only if you turn them on, and only to find payments. Other messages are ignored and never stored.",
-                "Nothing is sent anywhere unless you connect your own Google Sheet.",
+                "Your entries leave the phone only if you connect your own Google Sheet.",
+                "Update checks contact GitHub and send no personal data.",
                 "No ads, no tracking, no account.",
             ).forEach { Text("•  $it", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 3.dp)) }
-            Spacer(Modifier.size(Space.xl))
+            Spacer(Modifier.size(Space.s))
+            val uri = androidx.compose.ui.platform.LocalUriHandler.current
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Space.s)) {
+                listOf("Privacy policy" to "https://yeshwanthkumardomala.github.io/RattleApp/privacy.html",
+                    "Terms of use" to "https://yeshwanthkumardomala.github.io/RattleApp/terms.html",
+                    "License" to "https://github.com/yeshwanthkumardomala/RattleApp/blob/main/LICENSE").forEach { (label, url) ->
+                    androidx.compose.material3.TextButton(onClick = { runCatching { uri.openUri(url) } }) { Text(label) }
+                }
+            }
+            Spacer(Modifier.size(Space.l))
             Text("Typeface: IBM Plex Sans (SIL Open Font License). Wake word: openWakeWord models (CC BY-NC-SA 4.0) on LiteRT.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
