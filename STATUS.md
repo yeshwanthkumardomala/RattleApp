@@ -1,6 +1,6 @@
 # Rattle: project status
 
-_Last updated: 10 December 2026 · Current release: **3.7.0** (version code 114)_
+_Last updated: 10 December 2026 · Current release: **3.8.0** (version code 115)_
 
 Website: https://yeshwanthkumardomala.github.io/RattleApp/ · Latest APK: [Releases](https://github.com/yeshwanthkumardomala/RattleApp/releases/latest)
 
@@ -27,6 +27,7 @@ Rattle 3 is a full rebuild in Kotlin and Jetpack Compose. It is distributed as a
 | 3.5.0 | 10 PM nightly check-in: summary notification, sheet sync, encrypted automatic backups |
 | 3.6.0 | Built-in calculator with history and "log as expense" |
 | 3.7.0 | Intro tour, colour themes and app icons, reports for any dates (PDF with graphs, or CSV) |
+| 3.8.0 | Encrypted nightly backups to Google Drive (through the user's own sheet script), Android automatic Google backup |
 
 ## Verified vs not yet verified
 
@@ -38,6 +39,7 @@ Rattle 3 is a full rebuild in Kotlin and Jetpack Compose. It is distributed as a
 - Batched screen-off shake (emulators have no wake-up sensor)
 - 10 PM alarm and automatic backup files (3.5.0)
 - Calculator, intro tour, themes, app-icon switch and date-range reports (3.6.0–3.7.0)
+- Drive backups through the updated sheet script, and Android auto backup restore (3.8.0)
 - Together between two phones through a real Google Sheet
 
 ## Pending work
@@ -45,7 +47,6 @@ Rattle 3 is a full rebuild in Kotlin and Jetpack Compose. It is distributed as a
 - Hindi and Telugu translations
 - Import of entries from the older v2.7 app (its database may still be on the phone)
 - Custom "Hey Rattle" wake word to replace the pretrained "Hey Jarvis" model (needs GPU training; see Play notes below)
-- Google Drive backup (needs a Google OAuth client ID)
 - Ideas list: UPI payback from splits, month-end forecast, hide amounts, merchant auto-categorisation, duplicate warning, wallet balances, tax helper, warranty locker
 
 ## Play Store readiness (not started)
