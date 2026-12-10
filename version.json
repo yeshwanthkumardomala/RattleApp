@@ -1,7 +1,7 @@
 {
-  "versionCode": 115,
-  "versionName": "3.8.0",
-  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.8.0/Rattle_v3.8.0.apk",
-  "sha256": "f357a4328d5d9ae6200a53b5234c76a2a5fc735a2e33e600c9bebb93c325eddd",
-  "releaseNotes": "Backups to Google: the 10 PM encrypted backup can also go to your Google Drive folder Rattle Backups (last 14 kept) through your own Google Sheet script, and Android's automatic Google backup now includes your ledger and settings. To turn on Drive: Settings > Backup and restore > Also save to Google Drive, then update the sheet script and run authorizeDrive once."
+  "versionCode": 116,
+  "versionName": "3.8.1",
+  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.8.1/Rattle_v3.8.1.apk",
+  "sha256": "ae8da2ea09a57d4c18585f692d918c42143a196f04540f2954b4b7aee4bdf3bf",
+  "releaseNotes": "Google Sheets connection: when Connect fails, Rattle now tells you the exact reason and fix (web app not set to Anyone, script not authorised yet, old or deleted deployment, different code in the sheet, wrong Rattle ID)."
 }

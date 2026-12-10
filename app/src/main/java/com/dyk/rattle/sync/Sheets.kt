@@ -152,13 +152,8 @@ object Sheets {
         try {
             val code = h.responseCode
             val body = (if (code in 200..299) h.inputStream else h.errorStream)?.bufferedReader()?.readText().orEmpty()
-            when {
-                code !in 200..399 -> error("Google returned HTTP $code. Check the URL and that access is set to \"Anyone\".")
-                body.contains("Unauthorized") -> error("The script has a different Rattle ID. Copy the script again from this screen and redeploy.")
-                body.contains("Rattle sheet connected") -> "Connected"
-                body.contains("\"status\"") -> error("This is an older Rattle script. Paste the new one from this screen and deploy a new version.")
-                else -> error("That URL isn't a Rattle script. Paste the Web app URL ending in /exec.")
-            }
+            val landed = h.url.toString()
+            error(com.dyk.rattle.core.SheetCheck.diagnose(code, body, landed) ?: return@runCatching "Connected")
         } finally { h.disconnect() }
     }
 

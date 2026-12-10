@@ -136,6 +136,17 @@ class CoreTest {
         assertNull(e("5/0")); assertNull(e("5+")); assertNull(e("()")); assertNull(e("2)"))
     }
 
+    @Test fun sheetCheckExplainsFailures() {
+        fun d(code: Int, body: String, url: String = "https://script.googleusercontent.com/macros/echo") = SheetCheck.diagnose(code, body, url)
+        assertNull(d(200, """{"status":"success","message":"Rattle sheet connected","app":"Rattle"}"""))
+        assertTrue(d(200, "<html><title>Sign in - Google Accounts</title>", "https://accounts.google.com/v3/signin/identifier")!!.contains("Anyone"))
+        assertTrue(d(200, "<title>Error</title><div>Authorization is required to perform that action.</div>")!!.contains("authorizeDrive"))
+        assertTrue(d(404, "<title>Page not found</title>")!!.contains("Manage deployments"))
+        assertTrue(d(200, """{"status":"error","message":"Unauthorized"}""")!!.contains("different Rattle ID"))
+        assertTrue(d(200, "<title>Error</title>Script function not found: doGet")!!.contains("different code"))
+        assertTrue(d(200, "<html><title>Something else</title></html>")!!.contains("Something else"))
+    }
+
     @Test fun shakeCooldown() {
         val d = ShakeDetector()
         var t = 0L
