@@ -107,6 +107,7 @@ fun BackupScreen(onBack: () -> Unit, snack: (String) -> Unit) {
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Space.s))
             }
         }
+        AutoBackupGroup(snack)
         Group("Restore") {
             Column(Modifier.padding(Space.l)) {
                 Text("Replaces everything in Rattle with the backup.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -204,5 +205,85 @@ private fun ExportRow(icon: ImageVector, title: String, sub: String, busy: Strin
             Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (busy != null) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+    }
+}
+
+
+/** Automatic encrypted backup + the 10 PM nightly check-in (summary notification, sheet sync, backup). */
+@Composable
+fun AutoBackupGroup(snack: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var tick by remember { mutableStateOf(0) } // re-read stored state after changes
+    val on = remember(tick) { com.dyk.rattle.work.AutoBackup.on(ctx) }
+    val folder = remember(tick) { com.dyk.rattle.work.AutoBackup.folder(ctx) }
+    val last = remember(tick) { com.dyk.rattle.work.AutoBackup.last(ctx) }
+    val err = remember(tick) { com.dyk.rattle.work.AutoBackup.lastError(ctx) }
+    var nightly by remember { mutableStateOf(com.dyk.rattle.work.Nightly.enabled(ctx)) }
+    var exact by remember { mutableStateOf(com.dyk.rattle.work.Nightly.exactAllowed(ctx)) }
+    var pw by remember { mutableStateOf("") }
+    var pw2 by remember { mutableStateOf("") }
+    var running by remember { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { exact = com.dyk.rattle.work.Nightly.exactAllowed(ctx); com.dyk.rattle.work.Nightly.schedule(ctx); onPauseOrDispose { } }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) { runCatching { com.dyk.rattle.work.AutoBackup.setFolder(ctx, uri) }.onFailure { snack("Couldn't use that folder") }; tick++ }
+    }
+    val sp = ctx.getSharedPreferences("rattle3", android.content.Context.MODE_PRIVATE)
+    val hasPw = remember(tick) { sp.getString("auto_backup_pw", "").orEmpty().isNotEmpty() }
+
+    Group("Every night at 10 PM") {
+        com.dyk.rattle.ui.kit.SwitchRow("10 PM check-in", nightly, {
+            nightly = it; sp.edit().putBoolean("nightly_on", it).apply(); com.dyk.rattle.work.Nightly.schedule(ctx)
+        }, "A notification with today's spending, then your Google Sheet is updated and an automatic backup is saved.")
+        if (nightly && !exact) {
+            Divider()
+            Column(Modifier.padding(Space.l)) {
+                Text("For 10:00 PM sharp, allow \"Alarms & reminders\" for Rattle. Without it Android may deliver it a few minutes late.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.size(Space.s))
+                SecondaryButton("Allow exact time", {
+                    runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:" + ctx.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }, Modifier.fillMaxWidth())
+            }
+        }
+    }
+
+    Group("Automatic backup") {
+        Column(Modifier.padding(Space.l)) {
+            Text("Saves an encrypted backup every night into a folder you choose, keeping the last 7. The folder is outside Rattle, so the backups stay even if the app is removed.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.size(Space.m))
+            Text("1. Folder: " + (folder?.let { android.net.Uri.decode(it.lastPathSegment ?: "").substringAfterLast(':').ifBlank { "chosen" } } ?: "not chosen"),
+                style = MaterialTheme.typography.bodyLarge)
+            SecondaryButton(if (folder == null) "Choose folder (e.g. Documents)" else "Change folder", { pick.launch(null) }, Modifier.fillMaxWidth())
+            Spacer(Modifier.size(Space.m))
+            Text("2. Password: " + if (hasPw) "set" else "not set", style = MaterialTheme.typography.bodyLarge)
+            OutlinedTextField(pw, { pw = it.take(64) }, label = { Text(if (hasPw) "New backup password (optional)" else "Backup password") }, singleLine = true,
+                visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, isError = pw.isNotEmpty() && pw.length < 6,
+                supportingText = { Text("At least 6 characters. You'll need it to restore. Rattle can't recover it.") })
+            OutlinedTextField(pw2, { pw2 = it.take(64) }, label = { Text("Type it again") }, singleLine = true,
+                visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, isError = pw2.isNotEmpty() && pw2 != pw)
+            SecondaryButton("Save password", {
+                com.dyk.rattle.work.AutoBackup.setPassword(ctx, pw); pw = ""; pw2 = ""; tick++; snack("Backup password saved on this phone")
+            }, Modifier.fillMaxWidth(), enabled = pw.length >= 6 && pw == pw2)
+            Spacer(Modifier.size(Space.m))
+            PrimaryButton(if (running) "Saving…" else if (on) "Back up now" else "Turn on automatic backup", {
+                com.dyk.rattle.work.AutoBackup.setOn(ctx, true); running = true
+                scope.launch {
+                    val r = withContext(Dispatchers.IO) { com.dyk.rattle.work.AutoBackup.run(ctx) }
+                    running = false; tick++
+                    snack(r.fold({ "Saved $it" }, { "Backup failed: ${it.message}" }))
+                }
+            }, Modifier.fillMaxWidth(), enabled = folder != null && hasPw && !running)
+            if (on) TextButton(onClick = { com.dyk.rattle.work.AutoBackup.setOn(ctx, false); tick++ }) { Text("Turn off automatic backup") }
+            Text(when {
+                err.isNotBlank() -> "Last attempt failed: $err"
+                last > 0 -> "Last automatic backup: ${Periods.dayLabel(last)} at ${Periods.time(last)}"
+                else -> "No automatic backup yet"
+            }, style = MaterialTheme.typography.bodySmall, color = if (err.isNotBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Space.s))
+        }
     }
 }

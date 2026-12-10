@@ -1,7 +1,7 @@
 {
-  "versionCode": 111,
-  "versionName": "3.4.5",
-  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.4.5/Rattle_v3.4.5.apk",
-  "sha256": "5d877adad2ba65723dcef4d944a582ab0573031edea921f663e4b6bfeac3ec7d",
-  "releaseNotes": "Privacy Policy, Terms of Use and License are now linked in Settings > About, and the in-app privacy summary is more precise."
+  "versionCode": 112,
+  "versionName": "3.5.0",
+  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.5.0/Rattle_v3.5.0.apk",
+  "sha256": "72a2ce6f1638bd97e67123c456fc6622e82ccd2272a8a62159b2fe9d879b4a67",
+  "releaseNotes": "Every night at 10 PM: a notification with today's and this month's spending, then your Google Sheet is updated and an encrypted automatic backup is saved to a folder you choose (last 7 kept, restorable from Backup and restore). Set it up in Settings > Backup and restore."
 }
