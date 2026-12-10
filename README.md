@@ -10,6 +10,8 @@
 &nbsp;
 <a href="https://github.com/yeshwanthkumardomala/RattleApp/releases/latest"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for%20Android-1F6B57?style=for-the-badge" alt="Download Rattle for Android" height="44"></a>
 
+### 🌐 [yeshwanthkumardomala.github.io/RattleApp](https://yeshwanthkumardomala.github.io/RattleApp/)
+
 [![Latest release](https://img.shields.io/github/v/release/yeshwanthkumardomala/RattleApp?label=download&color=10483B)](https://github.com/yeshwanthkumardomala/RattleApp/releases/latest)
 ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)

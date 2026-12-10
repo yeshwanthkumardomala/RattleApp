@@ -35,6 +35,13 @@ object Backup {
     }
 
     fun export(c: Context, target: Uri, password: CharArray): Summary {
+        val (enc, sum) = encrypted(c, password)
+        c.contentResolver.openOutputStream(target, "wt")?.use { it.write(enc) } ?: error("Couldn't write the backup file")
+        return sum
+    }
+
+    /** The whole backup, encrypted with [password], as bytes (for files and for Google Drive). */
+    fun encrypted(c: Context, password: CharArray): Pair<ByteArray, Summary> {
         val db = Repo.raw()
         val root = JSONObject().put("app", "Rattle").put("format", 3).put("schema", Db.VERSION).put("created", System.currentTimeMillis())
         TABLES.forEach { t -> root.put(t, db.rawQuery("SELECT * FROM $t", null).toJson()) }
@@ -43,8 +50,7 @@ object Backup {
         root.put("receipts", receipts)
         val zipped = ByteArrayOutputStream().also { b -> GZIPOutputStream(b).use { it.write(root.toString().toByteArray(Charsets.UTF_8)) } }.toByteArray()
         val enc = Vault.encrypt(zipped, password)
-        c.contentResolver.openOutputStream(target, "wt")?.use { it.write(enc) } ?: error("Couldn't write the backup file")
-        return Summary(root.getJSONArray("expenses").length(), root.getJSONArray("wallets").length(), receipts.length(), root.getLong("created"))
+        return enc to Summary(root.getJSONArray("expenses").length(), root.getJSONArray("wallets").length(), receipts.length(), root.getLong("created"))
     }
 
     /** Reads and decrypts a backup without changing anything (for the confirm step). */

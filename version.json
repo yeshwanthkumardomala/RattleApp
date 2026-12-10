@@ -1,7 +1,7 @@
 {
-  "versionCode": 114,
-  "versionName": "3.7.0",
-  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.7.0/Rattle_v3.7.0.apk",
-  "sha256": "444bc755411624f9721be250db9f9a57a8216d93cfdb1b6bb6728a08df666d21",
-  "releaseNotes": "New: a 4-screen intro tour (replay it from Help), colour themes and app icons (Rupee green, Midnight, Saffron) in Settings > Appearance, and reports for any dates: pick 7, 30, 90 days or your own range (up to a year) for a PDF with day-by-day and category graphs, biggest spends and every entry, or a CSV. After this update, if the home-screen icon disappears, add Rattle again from the app list."
+  "versionCode": 115,
+  "versionName": "3.8.0",
+  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.8.0/Rattle_v3.8.0.apk",
+  "sha256": "f357a4328d5d9ae6200a53b5234c76a2a5fc735a2e33e600c9bebb93c325eddd",
+  "releaseNotes": "Backups to Google: the 10 PM encrypted backup can also go to your Google Drive folder Rattle Backups (last 14 kept) through your own Google Sheet script, and Android's automatic Google backup now includes your ledger and settings. To turn on Drive: Settings > Backup and restore > Also save to Google Drive, then update the sheet script and run authorizeDrive once."
 }

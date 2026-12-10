@@ -162,10 +162,19 @@ object Sheets {
         } finally { h.disconnect() }
     }
 
-    private fun post(url: String, j: JSONObject): String {
+    /** Saves an encrypted backup into the user's Google Drive (folder "Rattle Backups") through their own script. */
+    fun uploadBackup(name: String, bytes: ByteArray): Result<String> = runCatching {
+        if (Prefs.now.sheetsUrl.isBlank()) error("Google Sheet not connected")
+        val body = post(Prefs.now.sheetsUrl, JSONObject().put("action", "backup_put").put("name", name)
+            .put("data", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)), readMs = 120_000)
+        if (body.contains("Unknown action")) error("Update the script in your Google Sheet (Settings › Google Sheets › send setup script) and run authorizeDrive once")
+        JSONObject(body).optString("folder")
+    }
+
+    private fun post(url: String, j: JSONObject, readMs: Int = 30000): String {
         j.put("key", rattleId())
         val h = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"; doOutput = true; connectTimeout = 15000; readTimeout = 30000; instanceFollowRedirects = true
+            requestMethod = "POST"; doOutput = true; connectTimeout = 15000; readTimeout = readMs; instanceFollowRedirects = true
             setRequestProperty("Content-Type", "application/json")
         }
         try {
@@ -176,7 +185,7 @@ object Sheets {
                 val loc = h.getHeaderField("Location")
                 if (loc != null) {
                     val g = (URL(loc).openConnection() as HttpURLConnection).apply { connectTimeout = 15000; readTimeout = 30000 }
-                    try { code = g.responseCode; body = g.inputStream.bufferedReader().readText() } finally { g.disconnect() }
+                    try { g.readTimeout = readMs; code = g.responseCode; body = g.inputStream.bufferedReader().readText() } finally { g.disconnect() }
                 }
             } else if (code in 200..299) body = h.inputStream.bufferedReader().readText()
             if (code !in 200..299) error("HTTP $code from Google Sheets")

@@ -269,6 +269,13 @@ fun AutoBackupGroup(snack: (String) -> Unit) {
                 style = MaterialTheme.typography.bodyLarge)
             SecondaryButton(if (folder == null) "Choose folder (e.g. Documents)" else "Change folder", { pick.launch(null) }, Modifier.fillMaxWidth())
             Spacer(Modifier.size(Space.m))
+            Spacer(Modifier.size(Space.s))
+            val sheetOk = com.dyk.rattle.data.Prefs.now.sheetsOn && com.dyk.rattle.data.Prefs.now.sheetsUrl.isNotBlank()
+            var drive by remember(tick) { mutableStateOf(com.dyk.rattle.work.AutoBackup.drive(ctx)) }
+            com.dyk.rattle.ui.kit.SwitchRow("Also save to Google Drive", drive && sheetOk, { on -> com.dyk.rattle.work.AutoBackup.setDrive(ctx, on); drive = on; tick++ },
+                if (!sheetOk) "Connect your Google Sheet first (Settings › Google Sheets & PC). Backups go through your own sheet's script."
+                else "Saved in your Drive folder \"Rattle Backups\" (last 14). Once: update the sheet script and run authorizeDrive in it.")
+            Spacer(Modifier.size(Space.m))
             Text("2. Password: " + if (hasPw) "set" else "not set", style = MaterialTheme.typography.bodyLarge)
             OutlinedTextField(pw, { pw = it.take(64) }, label = { Text(if (hasPw) "New backup password (optional)" else "Backup password") }, singleLine = true,
                 visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -288,7 +295,7 @@ fun AutoBackupGroup(snack: (String) -> Unit) {
                     running = false; tick++
                     snack(r.fold({ "Saved $it" }, { "Backup failed: ${it.message}" }))
                 }
-            }, Modifier.fillMaxWidth(), enabled = folder != null && hasPw && !running)
+            }, Modifier.fillMaxWidth(), enabled = (folder != null || com.dyk.rattle.work.AutoBackup.drive(ctx)) && hasPw && !running)
             if (on) TextButton(onClick = { com.dyk.rattle.work.AutoBackup.setOn(ctx, false); tick++ }) { Text("Turn off automatic backup") }
             Text(when {
                 err.isNotBlank() -> "Last attempt failed: $err"
