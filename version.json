@@ -1,7 +1,7 @@
 {
-  "versionCode": 107,
-  "versionName": "3.4.1",
-  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.4.1/Rattle_v3.4.1.apk",
-  "sha256": "38f139db45e62fcd54073b3fd00a098bf309f85732b275992efe5626d475528e",
-  "releaseNotes": "Volume up + down pressed together twice opens Quick entry again, now without any accessibility permission (works with the screen on; for phones without a motion sensor). Includes Together and the 3.4.0 safety copy."
+  "versionCode": 108,
+  "versionName": "3.4.2",
+  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.4.2/Rattle_v3.4.2.apk",
+  "sha256": "b11bf0b01d54a6b50d15b3dd11bedd023a3bb2b1d14933f9f365fe213236deb8",
+  "releaseNotes": "Together: the Ledger now has a Me / partner / Everyone filter. Everyone merges both people's entries by time, labels each with who spent it, and shows You vs Others totals. Partner entries are read-only and never change your own budgets or reports."
 }
