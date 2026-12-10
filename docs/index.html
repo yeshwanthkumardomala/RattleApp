@@ -56,6 +56,47 @@
   .chip.on{background:var(--soft);border-color:var(--brand);color:var(--brand)}
   .sheet .btn{width:100%;justify-content:center;padding:12px}
   .demo-ctrl{text-align:center;margin-top:18px}
+  .pages{flex:1;position:relative;overflow:hidden}
+  .page{position:absolute;inset:0;overflow:auto;padding-bottom:70px;opacity:0;transform:translateX(16px);pointer-events:none;transition:opacity .25s,transform .25s;scrollbar-width:none}
+  .page::-webkit-scrollbar{display:none}
+  .page.on{opacity:1;transform:none;pointer-events:auto}
+  .ph{font-size:20px;font-weight:700;padding:24px 18px 6px}
+  .sec{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;padding:12px 18px 2px}
+  .safe{font-size:12px;color:var(--brand);margin-top:4px;font-weight:500}
+  .page .list{overflow:visible;padding:0 14px}
+  .chips.sm{padding:0 14px;margin:6px 0}
+  .chips.sm .chip{font-size:12px;padding:4px 10px}
+  .lsum{padding:4px 18px;font-size:13px;color:var(--muted)}
+  .day{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;padding:10px 4px 0}
+  .cats{padding:4px 14px}
+  .crow{background:var(--card);border-radius:14px;padding:10px 12px;margin:8px 0;font-size:14px}
+  .crow .top{display:flex;justify-content:space-between}
+  .crow .bar{margin:6px 0 0;height:6px}
+  .crow .bar b{transition:width .5s}
+  .months{display:flex;align-items:flex-end;gap:8px;height:120px;margin:8px 14px;background:var(--card);border-radius:14px;padding:12px}
+  .months div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:10px;color:var(--muted)}
+  .months i{display:block;width:100%;background:#b9d5c9;border-radius:5px 5px 2px 2px;transition:height .5s}
+  .months div:last-child i{background:var(--brand)}
+  .bill{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:10px 12px;margin:8px 14px;font-size:14px}
+  .bill div{flex:1}.bill div span{display:block;font-size:11px;color:var(--muted)}
+  .bill button{border:0;background:var(--brand);color:#fff;border-radius:14px;padding:6px 12px;font-family:inherit;font-weight:600;cursor:pointer}
+  .bill button[disabled]{background:var(--soft);color:var(--brand);cursor:default}
+  .goal{background:var(--card);border-radius:14px;padding:12px;margin:8px 14px;font-size:14px}
+  .goal .bar{margin:8px 0 6px}
+  .goal button{border:1.5px solid var(--brand);background:#fff;color:var(--brand);border-radius:14px;padding:5px 12px;font-family:inherit;font-weight:600;cursor:pointer;margin-top:4px}
+  .fab{position:absolute;right:16px;bottom:72px;width:50px;height:50px;border-radius:16px;border:0;background:var(--brand);color:#fff;font-size:26px;cursor:pointer;box-shadow:0 8px 18px rgba(16,72,59,.35)}
+  .tabsbar{position:absolute;left:0;right:0;bottom:0;height:60px;background:var(--card);display:flex;border-top:1px solid var(--line)}
+  .tabsbar button{flex:1;border:0;background:none;font-family:inherit;font-size:10px;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  .tabsbar button span{font-size:17px;padding:2px 12px;border-radius:12px}
+  .tabsbar button.on{color:var(--brand);font-weight:600}
+  .tabsbar button.on span{background:var(--soft)}
+  .sheet{z-index:5}
+  .sheet h4{display:flex;justify-content:space-between;align-items:center}
+  .x{border:0;background:none;font-size:16px;cursor:pointer;color:var(--muted)}
+  .note{border:0;border-bottom:1px solid var(--line);width:100%;font-family:inherit;font-size:14px;padding:6px 0;outline:none;background:transparent}
+  .cap{min-height:44px;font-size:15px!important;color:var(--ink)!important;max-width:320px;margin:0 auto 12px!important}
+  .demo-ctrl .btn{margin:4px}
+
   .demo-ctrl p{font-size:14px;color:var(--muted);margin:8px 0 0}
   /* sections */
   section{padding:64px 0}
@@ -106,24 +147,63 @@
     <div id="demo">
       <div class="phone" id="phone">
         <div class="screen">
-          <div class="scr-top">
-            <small>Spent this month</small>
-            <div class="total" id="total">₹2,640</div>
-            <div class="bar"><b id="barfill"></b></div>
-            <div class="left" id="left">₹17,360 left of ₹20,000</div>
+          <div class="pages">
+            <!-- Home -->
+            <div class="page on" data-p="home">
+              <div class="scr-top">
+                <small>Spent this month</small>
+                <div class="total" id="total">₹0</div>
+                <div class="bar"><b id="barfill"></b></div>
+                <div class="left" id="left"></div>
+                <div class="safe" id="safe"></div>
+              </div>
+              <div class="sec">Recent</div>
+              <div class="list" id="recent"></div>
+            </div>
+            <!-- Ledger -->
+            <div class="page" data-p="ledger">
+              <div class="ph">December</div>
+              <div class="chips sm" id="lfilter"></div>
+              <div class="lsum" id="lsum"></div>
+              <div class="list" id="ledger"></div>
+            </div>
+            <!-- Insights -->
+            <div class="page" data-p="insights">
+              <div class="ph">Insights</div>
+              <div class="sec">By category</div>
+              <div class="cats" id="cats"></div>
+              <div class="sec">Last 6 months</div>
+              <div class="months" id="months"></div>
+            </div>
+            <!-- Plan -->
+            <div class="page" data-p="plan">
+              <div class="ph">Plan</div>
+              <div class="sec">Bills this month</div>
+              <div id="bills"></div>
+              <div class="sec">Savings goal</div>
+              <div class="goal" id="goal"></div>
+            </div>
           </div>
-          <div class="list" id="list"></div>
+          <button class="fab" id="fab" aria-label="Add expense">＋</button>
+          <div class="tabsbar" id="tabsbar">
+            <button data-t="home" class="on"><span>🏠</span>Home</button>
+            <button data-t="ledger"><span>📒</span>Ledger</button>
+            <button data-t="insights"><span>📈</span>Insights</button>
+            <button data-t="plan"><span>🗓️</span>Plan</button>
+          </div>
           <div class="sheet" id="sheet">
-            <h4>Quick entry</h4>
+            <h4>Quick entry <button class="x" id="close" aria-label="Close">✕</button></h4>
             <input class="amt" id="amt" inputmode="decimal" placeholder="₹ 0" aria-label="Amount">
+            <input class="note" id="note" placeholder="Note (optional)" aria-label="Note">
             <div class="chips" id="chips"></div>
             <button class="btn" id="save">Save</button>
           </div>
         </div>
       </div>
       <div class="demo-ctrl">
+        <p class="cap" id="cap"></p>
         <button class="btn" id="flick">📳 Flick the phone</button>
-        <p>Tap to simulate the double flick, then log a spend.</p>
+        <button class="btn ghost" id="next">Next screen →</button>
       </div>
     </div>
   </div>
@@ -179,20 +259,75 @@
 </footer>
 
 <script>
-  // ---- demo
-  const CATS = [["Food","🍽️"],["Transport","🛺"],["Shopping","🛍️"],["Bills","🧾"],["Fun","🎬"]];
-  const BUDGET = 20000;
-  let spent = 2640, cat = 0;
-  const items = [["Tea","Food","🍽️",20,"Today"],["Electricity","Bills","🧾",1200,"Today"],["Dinner at beach","Food","🍽️",900,"Yesterday"],["Swiggy","Food","🍽️",450,"Yesterday"]];
-  const inr = n => "₹" + n.toLocaleString("en-IN");
+  // ---- demo: a small working Rattle with 4 screens (all data shared)
   const $ = id => document.getElementById(id);
-  function row([t,c,e,a,d]){const r=document.createElement("div");r.className="row";r.innerHTML=`<span class="ic">${e}</span><div>${t}<span>${c} · ${d}</span></div><strong>${inr(a)}</strong>`;return r}
-  function render(){ $("total").textContent=inr(spent); $("left").textContent=`${inr(Math.max(BUDGET-spent,0))} left of ${inr(BUDGET)}`; $("barfill").style.width=Math.min(100,spent/BUDGET*100)+"%"; }
-  items.forEach(i=>$("list").appendChild(row(i))); render();
-  CATS.forEach(([c,e],i)=>{const b=document.createElement("button");b.className="chip"+(i?"":" on");b.textContent=e+" "+c;b.onclick=()=>{cat=i;[...$("chips").children].forEach((x,j)=>x.classList.toggle("on",j===i))};$("chips").appendChild(b)});
-  $("flick").onclick=()=>{const p=$("phone");p.classList.remove("shake");void p.offsetWidth;p.classList.add("shake");if(navigator.vibrate)navigator.vibrate([40,60,40]);setTimeout(()=>{$("sheet").classList.add("open");$("amt").focus({preventScroll:true})},450)};
-  function save(){const a=Math.round(parseFloat($("amt").value));if(!a||a<=0){$("amt").focus();return}spent+=a;const [c,e]=CATS[cat];$("list").prepend(row([c,c,e,a,"Just now"]));$("amt").value="";$("sheet").classList.remove("open");render()}
-  $("save").onclick=save; $("amt").addEventListener("keydown",e=>{if(e.key==="Enter")save()});
+  const inr = n => "₹" + Math.round(n).toLocaleString("en-IN");
+  const CATS = {Food:"🍽️",Transport:"🛺",Shopping:"🛍️",Bills:"🧾",Fun:"🎬"};
+  const BUDGET = 20000, DAY = 10, DAYS = 31;
+  let entries = [
+    {t:"Tea",c:"Food",a:20,d:10},{t:"Electricity",c:"Bills",a:1200,d:10},{t:"Auto to office",c:"Transport",a:120,d:9},
+    {t:"Dinner at beach",c:"Food",a:900,d:9},{t:"Swiggy",c:"Food",a:450,d:8},{t:"Movie",c:"Fun",a:350,d:7},{t:"T-shirt",c:"Shopping",a:600,d:5},{t:"Rent",c:"Bills",a:9000,d:5}
+  ];
+  const bills = [{n:"Rent",a:9000,due:5,paid:true},{n:"Phone recharge",a:299,due:12,paid:false},{n:"Netflix",a:199,due:15,paid:false}];
+  const goal = {n:"Goa trip",target:20000,saved:5500};
+  const past = [14200,16800,12900,15400,17100];
+  let cat = "Food", filter = "All", tab = "home";
+
+  const spent = () => entries.reduce((s,e)=>s+e.a,0);
+  function row(e, showDay){ return `<div class="row"><span class="ic">${CATS[e.c]}</span><div>${e.t}<span>${e.c} · ${showDay ? (e.d===DAY?"Today":e.d===DAY-1?"Yesterday":e.d+" Dec") : (e.d===DAY?"Today":e.d+" Dec")}</span></div><strong>${inr(e.a)}</strong></div>`; }
+  function render(){
+    const sp = spent(), left = Math.max(BUDGET-sp,0);
+    $("total").textContent = inr(sp);
+    $("left").textContent = `${inr(left)} left of ${inr(BUDGET)}`;
+    $("barfill").style.width = Math.min(100, sp/BUDGET*100) + "%";
+    $("safe").textContent = `About ${inr(left/(DAYS-DAY+1))} a day for the next ${DAYS-DAY+1} days`;
+    $("recent").innerHTML = entries.slice(0,4).map(e=>row(e,true)).join("");
+    // ledger
+    const shown = entries.filter(e => filter==="All" || e.c===filter);
+    $("lsum").textContent = `${filter==="All"?"Spent":filter} · ${inr(shown.reduce((s,e)=>s+e.a,0))}`;
+    const days = [...new Set(shown.map(e=>e.d))];
+    $("ledger").innerHTML = days.map(d => { const r = shown.filter(e=>e.d===d);
+      return `<div class="day"><span>${d===DAY?"Today":d===DAY-1?"Yesterday":d+" Dec"}</span><span>${inr(r.reduce((s,e)=>s+e.a,0))}</span></div>` + r.map(e=>row(e)).join(""); }).join("") || '<p class="lsum">Nothing here yet.</p>';
+    $("lfilter").innerHTML = ["All",...Object.keys(CATS)].map(k=>`<button class="chip${k===filter?" on":""}" data-f="${k}">${k}</button>`).join("");
+    // insights
+    const by = Object.keys(CATS).map(k=>[k, entries.filter(e=>e.c===k).reduce((s,e)=>s+e.a,0)]).filter(x=>x[1]>0).sort((x,y)=>y[1]-x[1]);
+    $("cats").innerHTML = by.map(([k,v])=>`<div class="crow"><div class="top"><span>${CATS[k]} ${k}</span><b>${inr(v)}</b></div><div class="bar"><b style="width:${v/sp*100}%"></b></div><small style="color:var(--muted)">${Math.round(v/sp*100)}% of spending</small></div>`).join("");
+    const all = [...past, sp], mx = Math.max(...all), names = ["Jul","Aug","Sep","Oct","Nov","Dec"];
+    $("months").innerHTML = all.map((v,i)=>`<div><i style="height:${Math.max(4,v/mx*80)}px"></i>${names[i]}</div>`).join("");
+    // plan
+    $("bills").innerHTML = bills.map((b,i)=>`<div class="bill"><span class="ic" style="width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#e7ecf4">🧾</span><div>${b.n}<span>${inr(b.a)} · due ${b.due} Dec</span></div><button data-b="${i}" ${b.paid?"disabled":""}>${b.paid?"Paid ✓":"Paid"}</button></div>`).join("");
+    $("goal").innerHTML = `<b>${goal.n}</b> · ${inr(goal.saved)} of ${inr(goal.target)}<div class="bar"><b style="width:${goal.saved/goal.target*100}%"></b></div><small style="color:var(--muted)">Save about ${inr((goal.target-goal.saved)/4)} a month to reach it in 4 months</small><br><button id="addgoal">+ ₹500</button>`;
+    $("addgoal").onclick = () => { goal.saved = Math.min(goal.target, goal.saved+500); render(); };
+  }
+
+  const CAPS = {
+    home: "<b>Home</b>: this month's spending, what's left of your budget and a safe amount per day.",
+    ledger: "<b>Ledger</b>: every entry by day. Tap a category to filter.",
+    insights: "<b>Insights</b>: where the money went, and how this month compares.",
+    plan: "<b>Plan</b>: bills with one-tap <b>Paid</b> (it logs the expense), and savings goals.",
+    sheet: "<b>Quick entry</b>: opens over any app after a double flick. Type the amount, pick a category, Save."
+  };
+  function go(t){ tab = t; document.querySelectorAll(".page").forEach(p=>p.classList.toggle("on", p.dataset.p===t));
+    document.querySelectorAll("#tabsbar button").forEach(b=>b.classList.toggle("on", b.dataset.t===t));
+    $("fab").style.display = (t==="home"||t==="ledger") ? "" : "none"; $("cap").innerHTML = CAPS[t]; }
+  function openSheet(){ $("sheet").classList.add("open"); $("cap").innerHTML = CAPS.sheet; setTimeout(()=>$("amt").focus({preventScroll:true}),350); }
+  function closeSheet(){ $("sheet").classList.remove("open"); $("cap").innerHTML = CAPS[tab]; }
+  function save(){ const a = Math.round(parseFloat($("amt").value)); if(!a||a<=0){ $("amt").focus(); return; }
+    entries.unshift({t: $("note").value.trim() || cat, c: cat, a, d: DAY}); $("amt").value=""; $("note").value=""; closeSheet(); render(); }
+
+  $("chips").innerHTML = Object.keys(CATS).map(k=>`<button class="chip${k===cat?" on":""}" data-c="${k}">${CATS[k]} ${k}</button>`).join("");
+  $("chips").onclick = e => { const k = e.target.dataset.c; if(!k) return; cat = k; [...$("chips").children].forEach(x=>x.classList.toggle("on", x.dataset.c===k)); };
+  $("lfilter").onclick = e => { const f = e.target.dataset.f; if(f){ filter = f; render(); } };
+  $("bills").onclick = e => { const i = e.target.dataset.b; if(i===undefined) return; const b = bills[i]; if(b.paid) return;
+    b.paid = true; entries.unshift({t:b.n, c:"Bills", a:b.a, d:DAY}); render(); };
+  $("tabsbar").onclick = e => { const b = e.target.closest("button"); if(b) { closeSheet(); go(b.dataset.t); } };
+  $("fab").onclick = openSheet; $("close").onclick = closeSheet;
+  $("save").onclick = save; $("amt").addEventListener("keydown", e => { if(e.key==="Enter") save(); });
+  $("flick").onclick = () => { const p = $("phone"); p.classList.remove("shake"); void p.offsetWidth; p.classList.add("shake");
+    if(navigator.vibrate) navigator.vibrate([40,60,40]); setTimeout(openSheet, 450); };
+  const ORDER = ["home","ledger","insights","plan"];
+  $("next").onclick = () => { closeSheet(); go(ORDER[(ORDER.indexOf(tab)+1) % ORDER.length]); };
+  render(); go("home");
 
   // ---- features
   const F = {
