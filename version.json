@@ -1,7 +1,7 @@
 {
-  "versionCode": 112,
-  "versionName": "3.5.0",
-  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.5.0/Rattle_v3.5.0.apk",
-  "sha256": "72a2ce6f1638bd97e67123c456fc6622e82ccd2272a8a62159b2fe9d879b4a67",
-  "releaseNotes": "Every night at 10 PM: a notification with today's and this month's spending, then your Google Sheet is updated and an encrypted automatic backup is saved to a folder you choose (last 7 kept, restorable from Backup and restore). Set it up in Settings > Backup and restore."
+  "versionCode": 113,
+  "versionName": "3.6.0",
+  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.6.0/Rattle_v3.6.0.apk",
+  "sha256": "16b2b047b0ce29b316ca975474e602cf1379fe9002ac866aca3a655fbfe6c775",
+  "releaseNotes": "Built-in calculator (Home calculator icon, or Settings > Calculator): brackets, shop-style percent (500+18% = 590), history for reference, copy, and log the result as an expense in one tap."
 }

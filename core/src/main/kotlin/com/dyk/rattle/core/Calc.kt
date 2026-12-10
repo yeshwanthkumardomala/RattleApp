@@ -54,6 +54,58 @@ object Calc {
         return Math.round(total * 100) / 100.0
     }
 
+    /**
+     * Full calculator: + - × ÷, brackets, decimals and percent. Percent works like a shop calculator:
+     * "500+18%" = 590 (adds 18% of 500), "500-10%" = 450, "200×18%" = 36, "50%" = 0.5.
+     * Returns null for an incomplete or invalid expression (or division by zero). Unclosed brackets are closed.
+     */
+    fun evaluate(input: String?): Double? {
+        val s = clean(input ?: return null)
+        if (s.isEmpty()) return null
+        val opens = s.count { it == '(' } - s.count { it == ')' }
+        if (opens < 0) return null
+        val p = Parser(s + ")".repeat(opens))
+        return try {
+            val v = p.expr().v
+            if (p.i != p.s.length || v.isNaN() || v.isInfinite()) null else v
+        } catch (_: Exception) { null }
+    }
+
+    private class V(val v: Double, val pct: Boolean = false)
+    private class Parser(val s: String) {
+        var i = 0
+        fun expr(): V {
+            var left = term().let { if (it.pct) V(it.v) else it }
+            while (i < s.length && (s[i] == '+' || s[i] == '-')) {
+                val op = s[i++]; val r = term()
+                val rv = if (r.pct) left.v * r.v else r.v // "a + b%" = a + a×b/100
+                left = V(if (op == '+') left.v + rv else left.v - rv)
+            }
+            return left
+        }
+        fun term(): V {
+            var left = factor()
+            while (i < s.length && (s[i] == '*' || s[i] == '/')) {
+                val op = s[i++]; val r = factor()
+                left = if (op == '*') V(left.v * r.v) else { require(r.v != 0.0); V(left.v / r.v) }
+            }
+            return left
+        }
+        fun factor(): V {
+            require(i < s.length)
+            if (s[i] == '-') { i++; val f = factor(); return V(-f.v, f.pct) }
+            if (s[i] == '+') { i++; return factor() }
+            val base = if (s[i] == '(') { i++; val e = expr(); require(i < s.length && s[i] == ')'); i++; e.v }
+            else {
+                val st = i
+                while (i < s.length && (s[i].isDigit() || s[i] == '.')) i++
+                require(i > st); s.substring(st, i).toDouble()
+            }
+            if (i < s.length && s[i] == '%') { i++; return V(base / 100.0, true) }
+            return V(base)
+        }
+    }
+
     private fun clean(s: String) = s.replace(",", "").replace("₹", "").replace(" ", "")
         .replace("×", "*").replace("x", "*").replace("X", "*").replace("÷", "/").replace("−", "-").trim()
 }
