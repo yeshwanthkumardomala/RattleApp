@@ -34,7 +34,7 @@ class GestureService : Service(), SensorEventListener {
         fun sync(c: Context) {
             val s = Prefs.now
             val i = Intent(c, GestureService::class.java)
-            if ((s.shakeOn && Perms.hasAccel(c)) || (s.wakeOn && Perms.hasMic(c)) || (s.bubbleOn && Perms.canOverlay(c))) {
+            if ((s.shakeOn && Perms.hasAccel(c)) || s.volumeOn || (s.wakeOn && Perms.hasMic(c)) || (s.bubbleOn && Perms.canOverlay(c))) {
                 try { c.startForegroundService(i) } catch (_: Exception) { /* background start not allowed now; will start on next app open */ }
             } else c.stopService(i)
         }
@@ -143,12 +143,13 @@ class GestureService : Service(), SensorEventListener {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val s = Prefs.now
-        if (!s.shakeOn && !s.wakeOn && !s.bubbleOn) { stopSelf(); return START_NOT_STICKY }
+        if (!s.shakeOn && !s.wakeOn && !s.bubbleOn && !s.volumeOn) { stopSelf(); return START_NOT_STICKY }
         val micOk = goForeground()
         configure()
         val interactive = (getSystemService(POWER_SERVICE) as PowerManager).isInteractive
         if (s.shakeOn && (interactive || s.screenOff)) startListening(batched = !interactive) else if (!s.shakeOn) stopListening()
         watchTorch(s.shakeOn && s.motoTorch)
+        volumeKeys(s.volumeOn)
         // wake word (offline). Needs the mic type above; when Android refuses it (started from background) it waits for the next app open.
         if (s.wakeOn && micOk) {
             if (wake == null) wake = try { WakeEngine(this) { onWakeWord() } } catch (_: Throwable) { null }
@@ -158,6 +159,42 @@ class GestureService : Service(), SensorEventListener {
         if (s.bubbleOn && Perms.canOverlay(this)) { if (bubble == null) bubble = Bubble(this).also { it.show() } }
         else { bubble?.hide(); bubble = null }
         return START_STICKY
+    }
+
+    // ---- Volume up + down together, twice. No accessibility permission: a silent media session receives the volume keys.
+    private var session: android.media.session.MediaSession? = null
+    private val chord = com.dyk.rattle.core.VolumeChord()
+    private var lastVolOpen = 0L
+
+    private fun volumeKeys(on: Boolean) {
+        if (!on) { session?.let { it.isActive = false; it.release() }; session = null; return }
+        if (session != null) return
+        val ms = android.media.session.MediaSession(this, "RattleVolume")
+        ms.setCallback(object : android.media.session.MediaSession.Callback() {}) // without a callback Android drops volume-key events
+        ms.setPlaybackToRemote(object : android.media.VolumeProvider(android.media.VolumeProvider.VOLUME_CONTROL_RELATIVE, 100, 50) {
+            override fun onAdjustVolume(direction: Int) { onVolumeKey(direction) }
+        })
+        ms.setPlaybackState(android.media.session.PlaybackState.Builder().setState(android.media.session.PlaybackState.STATE_PLAYING, 0, 0f).setActions(0).build())
+        ms.isActive = true
+        session = ms
+    }
+
+    private fun onVolumeKey(direction: Int) {
+        if (direction == 0) return
+        // keep the volume keys working normally: pass the press on to Android's own volume handling
+        // (a named stream, not "suggested": that would route straight back into this session and loop)
+        try {
+            val am = getSystemService(android.media.AudioManager::class.java)
+            am.adjustStreamVolume(if (am.isMusicActive) android.media.AudioManager.STREAM_MUSIC else android.media.AudioManager.STREAM_RING,
+                if (direction > 0) android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI)
+        } catch (_: Exception) {}
+        if (testing || !Prefs.now.volumeOn) return
+        val now = SystemClock.elapsedRealtime()
+        if (chord.onPress(direction > 0, now) && now - lastVolOpen > 2000) {
+            lastVolOpen = now
+            if (Prefs.now.shakeVibrate) vibrate(this)
+            openQuick(Source.VOLUME)
+        }
     }
 
     private fun onWakeWord() {
@@ -224,6 +261,7 @@ class GestureService : Service(), SensorEventListener {
         watchTorch(false)
         wake?.stop(); wake = null
         bubble?.hide(); bubble = null
+        volumeKeys(false)
         handler.removeCallbacks(renew)
         cpu?.let { if (it.isHeld) it.release() }
         try { unregisterReceiver(screen) } catch (_: Exception) {}

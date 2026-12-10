@@ -74,7 +74,7 @@ data class Settings(
     val avoidMotoChop: Boolean = false,
     val motoTorch: Boolean = false,      // Moto "chop" torch -> torch off + Quick entry
     val shakeVibrate: Boolean = true,
-    val volumeOn: Boolean = false,       // volume up + down twice (needs the accessibility shortcut service)
+    val volumeOn: Boolean = false,       // volume up + down twice (silent media session; screen on only)
     val smsOn: Boolean = false,
     val notifOn: Boolean = false,
     val sheetsUrl: String = "",
