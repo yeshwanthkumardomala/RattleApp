@@ -79,6 +79,7 @@ object Sub {
     const val BUDGETS = "budgets"
     const val CAPTURE = "capture"
     const val SHEETS = "sheets"
+    const val TOGETHER = "together"
     const val ABOUT = "about"
     const val BACKUP = "backup"
     const val HELP = "help"
@@ -168,6 +169,7 @@ fun RattleRoot(startTab: Tab = Tab.HOME, startSub: String? = null) {
                 Sub.BUDGETS -> BudgetsScreen(onBack = { sub = null })
                 Sub.CAPTURE -> CaptureScreen(onBack = { sub = null })
                 Sub.SHEETS -> SheetsScreen(onBack = { sub = null }, snack = actions.snack)
+                Sub.TOGETHER -> com.dyk.rattle.ui.settings.TogetherScreen(onBack = { sub = null }, snack = actions.snack)
                 Sub.ABOUT -> AboutScreen(onBack = { sub = null })
                 Sub.BACKUP -> com.dyk.rattle.ui.settings.BackupScreen(onBack = { sub = null }, snack = actions.snack)
                 Sub.HELP -> com.dyk.rattle.ui.settings.HelpScreen(onBack = { sub = null })

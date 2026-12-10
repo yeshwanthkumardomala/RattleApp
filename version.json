@@ -1,7 +1,7 @@
 {
-  "versionCode": 105,
-  "versionName": "3.3.1",
-  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.3.1/Rattle_v3.3.1.apk",
-  "sha256": "cef61e424b8a1bff34ee5ef6d8f6f32cb660d2735e4abb367e713d4ff1b4ce7e",
-  "releaseNotes": "Fixes the Play Protect block on 3.3.0: the volume shortcut (accessibility service) is removed. Keeps the lower-battery changes, screen-off shake improvements and Moto chop option."
+  "versionCode": 106,
+  "versionName": "3.4.0",
+  "downloadUrl": "https://github.com/yeshwanthkumardomala/RattleApp/releases/download/v3.4.0/Rattle_v3.4.0.apk",
+  "sha256": "61ee24b1f8309eb655e15c60e8e8495d7d14ba0e80a9e4e5cace55a2abeb92b5",
+  "releaseNotes": "Together: share a ledger with a partner (pair with a Rattle ID + sheet link) and see each other's spending as an extra, never mixed into your own totals. Safety copy of your data is made after every app update. Includes 3.3.1 battery work."
 }

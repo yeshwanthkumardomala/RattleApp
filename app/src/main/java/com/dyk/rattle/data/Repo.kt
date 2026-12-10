@@ -27,8 +27,43 @@ object Repo {
     var onSheetsDirty: (() -> Unit)? = null
 
     fun init(c: Context) {
-        if (!::db.isInitialized) db = Db(c.applicationContext)
+        if (!::db.isInitialized) { safetyCopy(c.applicationContext); db = Db(c.applicationContext) }
     }
+
+    /** After an app update (new version code) and before the database is opened, keep a copy of it (last 3). */
+    private fun safetyCopy(c: Context) {
+        try {
+            val f = c.getDatabasePath("rattle3.db"); if (!f.exists()) return
+            val ver = c.packageManager.getPackageInfo(c.packageName, 0).let { if (android.os.Build.VERSION.SDK_INT >= 28) it.longVersionCode else @Suppress("DEPRECATION") it.versionCode.toLong() }
+            val sp = c.getSharedPreferences("rattle3", Context.MODE_PRIVATE)
+            if (sp.getLong("db_copy_ver", 0) == ver) return
+            val dir = java.io.File(c.filesDir, "pre_update").apply { mkdirs() }
+            java.io.File(f.parentFile, "rattle3.db-wal").let { if (it.exists()) android.database.sqlite.SQLiteDatabase.openDatabase(f.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READWRITE).use { d -> d.rawQuery("PRAGMA wal_checkpoint(FULL)", null).use { c2 -> c2.moveToFirst() } } }
+            f.copyTo(java.io.File(dir, "rattle3_before_$ver.db"), overwrite = true)
+            dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(3)?.forEach { it.delete() }
+            sp.edit().putLong("db_copy_ver", ver).apply()
+        } catch (_: Throwable) { /* a failed safety copy must never stop the app from opening */ }
+    }
+
+    // ---- shared ledger: the other person's entries
+    class PartnerRow(val uuid: String, val person: String, val amount: Long, val category: String, val note: String, val ts: Long, val kind: String)
+
+    fun partnerUpsert(uuid: String, person: String, amount: Long, category: String, note: String, ts: Long, kind: String, updated: Long): Boolean {
+        if (uuid.isBlank() || amount <= 0) return false
+        val cur = sql.rawQuery("SELECT updated FROM partner_expenses WHERE uuid=?", arrayOf(uuid)).use { if (it.moveToFirst()) it.getLong(0) else null }
+        if (cur != null && cur >= updated) return false
+        sql.execSQL("INSERT OR REPLACE INTO partner_expenses(uuid,person,amount,category,note,ts,kind,updated) VALUES(?,?,?,?,?,?,?,?)",
+            arrayOf<Any>(uuid, person, amount, category, note, ts, kind, updated))
+        return true
+    }
+    fun partnerDelete(uuid: String): Boolean = sql.delete("partner_expenses", "uuid=?", arrayOf(uuid)) > 0
+    fun partnerClear() { sql.delete("partner_expenses", null, null) }
+    fun partnerRecent(limit: Int = 40): List<PartnerRow> = sql.rawQuery("SELECT uuid,person,amount,category,note,ts,kind FROM partner_expenses ORDER BY ts DESC LIMIT $limit", null).use {
+        buildList { while (it.moveToNext()) add(PartnerRow(it.getString(0), it.getString(1), it.getLong(2), it.getString(3), it.getString(4), it.getLong(5), it.getString(6))) } }
+    /** Per person: total spent in [range] (transfers are not spending). */
+    fun partnerTotals(range: LongRange): List<Pair<String, Long>> = sql.rawQuery(
+        "SELECT person, SUM(amount) FROM partner_expenses WHERE kind='EXPENSE' AND ts BETWEEN ? AND ? GROUP BY person ORDER BY 2 DESC", arrayOf(range.first.toString(), range.last.toString())).use {
+        buildList { while (it.moveToNext()) add(it.getString(0) to it.getLong(1)) } }
 
     fun <T> live(query: Repo.() -> T): Flow<T> = changes.map { query() }.flowOn(Dispatchers.IO)
 
@@ -70,6 +105,7 @@ object Repo {
 
     /** An entry deleted on the PC / in the sheet. */
     fun deleteRemote(uuid: String): Boolean {
+        partnerDelete(uuid)
         val n = sql.delete("expenses", "uuid=?", arrayOf(uuid))
         sql.delete("splits", "expense_uuid=?", arrayOf(uuid))
         return n > 0

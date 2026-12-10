@@ -76,6 +76,8 @@ fun SettingsScreen(pad: PaddingValues, app: AppActions) {
         Group("Sync & data") {
             NavRow("Google Sheets & PC", if (s.sheetsOn && s.sheetsUrl.isNotBlank()) "Connected · phone, sheet and PC in sync" else "Use Rattle on your PC too", Icons.Rounded.TableChart, onClick = { app.go(Sub.SHEETS) })
             Divider()
+            NavRow("Together (share with a partner)", if (s.personName.isNotBlank()) "On as ${s.personName} · see each other's spending" else "Two people, one sheet, see each other's expenses", Icons.Rounded.TableChart, onClick = { app.go(Sub.TOGETHER) })
+            Divider()
             NavRow("Backup & restore", if (s.backupReminder > 0) "Last backup ${com.dyk.rattle.core.Periods.dayLabel(s.backupReminder).lowercase()}" else "Encrypted file with your password",
                 Icons.Rounded.Backup, onClick = { app.go(Sub.BACKUP) })
         }
