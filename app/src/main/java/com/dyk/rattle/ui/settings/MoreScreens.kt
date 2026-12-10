@@ -133,6 +133,8 @@ fun UpdatesGroup() {
     var msg by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableFloatStateOf(-1f) }
     val scope = rememberCoroutineScope()
+    // opening this screen always asks for the newest version, so an older offer is never left showing
+    androidx.compose.runtime.LaunchedEffect(Unit) { withContext(Dispatchers.IO) { Updater.check(force = true) } }
     Group("Updates") {
         Column(Modifier.padding(Space.l)) {
             Text("Installed: ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyLarge)
@@ -146,7 +148,9 @@ fun UpdatesGroup() {
                     if (!Updater.canInstall(ctx)) { msg = "Allow Rattle to install updates, then tap again."; Perms.open(ctx, Updater.allowInstallIntent(ctx)); return@PrimaryButton }
                     progress = 0f
                     scope.launch {
-                        val r = withContext(Dispatchers.IO) { runCatching { Updater.download(ctx, i) { p -> progress = p } } }
+                        // ask once more right before downloading: always install the newest release, never one in between
+                        val newest = withContext(Dispatchers.IO) { Updater.check(force = true).getOrNull() } ?: i
+                        val r = withContext(Dispatchers.IO) { runCatching { Updater.download(ctx, newest) { p -> progress = p } } }
                         progress = -1f
                         r.onSuccess { Updater.install(ctx, it) }.onFailure { msg = it.message ?: "Download failed. Check your connection." }
                     }

@@ -63,6 +63,8 @@ object Lock {
  */
 object Updater {
     const val URL = "https://raw.githubusercontent.com/yeshwanthkumardomala/RattleApp/v3/version.json"
+    /** Same file through GitHub's API: never served from a stale cache (raw links can lag ~5 minutes after a release). */
+    const val API_URL = "https://api.github.com/repos/yeshwanthkumardomala/RattleApp/contents/version.json?ref=v3"
     data class Info(val code: Int, val name: String, val url: String, val sha256: String, val notes: String)
 
     val available = MutableStateFlow<Info?>(null)
@@ -71,12 +73,23 @@ object Updater {
     fun check(force: Boolean = false): Result<Info?> = runCatching {
         if (!force && System.currentTimeMillis() - lastCheck < 3_600_000L) return@runCatching available.value
         lastCheck = System.currentTimeMillis()
-        val h = (URL(URL).openConnection() as HttpURLConnection).apply { connectTimeout = 10000; readTimeout = 15000; useCaches = false }
-        val body = try { h.inputStream.bufferedReader().readText() } finally { h.disconnect() }
-        val j = JSONObject(body)
+        val j = JSONObject(fetch())
         val info = Info(j.getInt("versionCode"), j.getString("versionName"), j.getString("downloadUrl"), j.getString("sha256").lowercase(), j.optString("releaseNotes"))
         require(info.url.startsWith("https://github.com/yeshwanthkumardomala/RattleApp/")) { "Unexpected download location" }
         (if (info.code > BuildConfig.VERSION_CODE) info else null).also { available.value = it }
+    }
+
+    /** The newest version.json: the API first (always current), the raw link if the API is unreachable or rate-limited. */
+    private fun fetch(): String {
+        fun get(u: String, accept: String?): String {
+            val h = (URL(u).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10000; readTimeout = 15000; useCaches = false
+                setRequestProperty("Cache-Control", "no-cache"); accept?.let { setRequestProperty("Accept", it) }
+                setRequestProperty("User-Agent", "Rattle-Android")
+            }
+            try { if (h.responseCode !in 200..299) error("HTTP ${h.responseCode}"); return h.inputStream.bufferedReader().readText() } finally { h.disconnect() }
+        }
+        return try { get(API_URL, "application/vnd.github.raw").also { JSONObject(it) } } catch (_: Exception) { get(URL, null) }
     }
 
     fun download(c: Context, info: Info, progress: (Float) -> Unit): File {
