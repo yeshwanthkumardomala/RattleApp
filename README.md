@@ -10,7 +10,7 @@
 ![Offline first](https://img.shields.io/badge/data-on%20your%20phone-10483B)
 ![License](https://img.shields.io/badge/license-proprietary-b60205)
 
-[Download the latest APK](https://github.com/yeshwanthkumardomala/RattleApp/releases/latest) · [What's new](https://github.com/yeshwanthkumardomala/RattleApp/releases) · [Build from source](#build-from-source)
+[Website](https://yeshwanthkumardomala.github.io/RattleApp/) · [Download the latest APK](https://github.com/yeshwanthkumardomala/RattleApp/releases/latest) · [What's new](https://github.com/yeshwanthkumardomala/RattleApp/releases) · [Build from source](#build-from-source)
 
 </div>
 

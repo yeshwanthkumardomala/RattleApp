@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rattle: log a spend in two seconds</title>
 <meta name="description" content="Rattle is a fast, private expense tracker for Android. Flick your phone twice and log a spend without opening the app.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%2310483b%22/%3E%3Ctext x=%2216%22 y=%2223%22 font-size=%2219%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22sans-serif%22%3E%E2%82%B9%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -36,7 +37,8 @@
   .bar{height:8px;background:var(--line);border-radius:6px;margin:10px 0 4px;overflow:hidden}
   .bar b{display:block;height:100%;background:var(--brand);width:13%;transition:width .5s}
   .left{font-size:12px;color:var(--muted)}
-  .list{flex:1;overflow:auto;padding:4px 14px 80px}
+  .list{flex:1;overflow:auto;padding:4px 14px 80px;scrollbar-width:none}
+  .list::-webkit-scrollbar{display:none}
   .row{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:10px 12px;margin:8px 0;animation:pop .35s ease}
   .row .ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:16px;background:#f6e3df}
   .row div{flex:1;font-size:14px}
