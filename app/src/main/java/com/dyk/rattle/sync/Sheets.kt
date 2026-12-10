@@ -102,9 +102,8 @@ object Sheets {
             val o = items.getJSONObject(i)
             val me = Prefs.now.personName.trim()
             if (me.isNotEmpty()) { // shared ledger: somebody else's rows go to the Together list, not into your own ledger
-                val dev = o.optString("device"); val who = dev.substringAfter(" · ", "").trim()
-                val theirs = if (who.isNotEmpty()) !who.equals(me, true) else !Prefs.now.togetherOwner
-                if (theirs) {
+                val dev = o.optString("device"); val who = com.dyk.rattle.core.Together.person(dev)
+                if (com.dyk.rattle.core.Together.isTheirs(dev, me, Prefs.now.togetherOwner)) {
                     if (Repo.partnerUpsert(o.getString("id"), who.ifEmpty { if (dev.equals("PC", true)) "PC" else "Sheet" }, Math.round(o.optDouble("amount", 0.0) * 100),
                             o.optString("category"), o.optString("note"), o.optLong("ts"), o.optString("kind", Kind.EXPENSE), o.optLong("updated"))) got++
                     continue
@@ -132,7 +131,7 @@ object Sheets {
     }
 
     /** Rows carry who wrote them in the sheet's existing "device" column, so older scripts keep working. */
-    private fun deviceTag() = Prefs.now.personName.trim().let { if (it.isEmpty()) "Phone" else "Phone · $it" }
+    private fun deviceTag() = com.dyk.rattle.core.Together.tag(Prefs.now.personName)
 
     private fun row(e: Expense, category: String, wallet: String, toWallet: String?) = JSONObject()
         .put("action", "upsert").put("id", e.uuid)

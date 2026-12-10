@@ -116,6 +116,17 @@ class CoreTest {
         assertFalse(x.onPress(true, 3000)); assertFalse(x.onPress(false, 3050))   // second chord too late
     }
 
+    @Test fun togetherRouting() {
+        assertEquals("Phone · Asha", Together.tag(" Asha "))
+        assertEquals("Phone", Together.tag(""))
+        assertFalse(Together.isTheirs("Phone · Ravi", "", true))        // sharing off: unchanged behaviour
+        assertFalse(Together.isTheirs("Phone · Asha", "asha", true))    // my own row, any case
+        assertTrue(Together.isTheirs("Phone · Ravi", "Asha", true))     // partner's row
+        assertFalse(Together.isTheirs("PC", "Asha", true))              // owner keeps PC rows
+        assertTrue(Together.isTheirs("PC", "Ravi", false))              // joiner: PC rows are the owner's
+        assertTrue(Together.isTheirs("Phone", "Ravi", false))
+    }
+
     @Test fun shakeCooldown() {
         val d = ShakeDetector()
         var t = 0L

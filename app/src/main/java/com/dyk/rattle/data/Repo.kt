@@ -56,6 +56,16 @@ object Repo {
             arrayOf<Any>(uuid, person, amount, category, note, ts, kind, updated))
         return true
     }
+    /** The other people's entries in [range] (null = all time), optionally matching [text] in note / category / person. */
+    fun partnerIn(range: LongRange?, text: String = ""): List<PartnerRow> {
+        val where = ArrayList<String>(); val args = ArrayList<String>()
+        if (range != null) { where += "ts BETWEEN ? AND ?"; args += range.first.toString(); args += range.last.toString() }
+        if (text.isNotBlank()) { where += "(note LIKE ? OR category LIKE ? OR person LIKE ?)"; repeat(3) { args += "%${text.trim()}%" } }
+        val q = "SELECT uuid,person,amount,category,note,ts,kind FROM partner_expenses" + (if (where.isEmpty()) "" else " WHERE " + where.joinToString(" AND ")) + " ORDER BY ts DESC LIMIT 2000"
+        return sql.rawQuery(q, args.toTypedArray()).use { buildList { while (it.moveToNext()) add(PartnerRow(it.getString(0), it.getString(1), it.getLong(2), it.getString(3), it.getString(4), it.getLong(5), it.getString(6))) } }
+    }
+    fun partnerPeople(): List<String> = sql.rawQuery("SELECT DISTINCT person FROM partner_expenses ORDER BY person", null).use { buildList { while (it.moveToNext()) add(it.getString(0)) } }
+
     fun partnerDelete(uuid: String): Boolean = sql.delete("partner_expenses", "uuid=?", arrayOf(uuid)) > 0
     fun partnerClear() { sql.delete("partner_expenses", null, null) }
     fun partnerRecent(limit: Int = 40): List<PartnerRow> = sql.rawQuery("SELECT uuid,person,amount,category,note,ts,kind FROM partner_expenses ORDER BY ts DESC LIMIT $limit", null).use {

@@ -84,6 +84,8 @@ fun LedgerScreen(pad: PaddingValues, app: AppActions) {
     var searching by rememberSaveable { mutableStateOf(false) }
     var catFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var walletFilter by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Together: whose entries to show. ME = only yours (normal), ALL = everyone merged, or one person's name.
+    var who by rememberSaveable { mutableStateOf(ME) }
     val ym = YearMonth.now(Periods.zone).plusMonths(monthIndex.toLong())
 
     val filter = Repo.Filter(range = if (query.isBlank()) Periods.month(ym) else null, text = query, category = catFilter, walletId = walletFilter, kind = null)
@@ -94,6 +96,12 @@ fun LedgerScreen(pad: PaddingValues, app: AppActions) {
             Triple(Repo.expenses(f), Repo.categoryMap(), Repo.wallets(true).associateBy { it.id })
         }.flowOn(Dispatchers.IO)
     }.collectAsState(initial = null)
+    val together = settings.personName.isNotBlank()
+    val people by remember { Repo.live { partnerPeople() } }.collectAsState(initial = emptyList())
+    if (!together && who != ME) who = ME
+    val theirs by remember {
+        combine(Repo.changes, filterFlow) { _, f -> f }.map { f -> Repo.partnerIn(f.range, f.text) }.flowOn(Dispatchers.IO)
+    }.collectAsState(initial = emptyList())
     val cats by remember { Repo.live { categories() } }.collectAsState(initial = emptyList())
     val wallets by remember { Repo.live { wallets() } }.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
@@ -137,45 +145,92 @@ fun LedgerScreen(pad: PaddingValues, app: AppActions) {
                     wallets.forEach { k -> DropdownMenuItem(text = { Text(k.name) }, leadingIcon = { Icon(walletIcon(k.type), null) }, onClick = { walletFilter = k.id; walletMenu = false }) }
                 }
             }
+            if (together && people.isNotEmpty()) {
+                var whoMenu by remember { mutableStateOf(false) }
+                Box {
+                    Pill(when (who) { ME -> "Me"; ALL -> "Everyone"; else -> who }, who != ME, { whoMenu = true })
+                    DropdownMenu(whoMenu, { whoMenu = false }) {
+                        DropdownMenuItem(text = { Text("Me (${settings.personName})") }, onClick = { who = ME; whoMenu = false })
+                        people.forEach { p -> DropdownMenuItem(text = { Text(p) }, onClick = { who = p; whoMenu = false }) }
+                        DropdownMenuItem(text = { Text("Everyone") }, onClick = { who = ALL; whoMenu = false })
+                    }
+                }
+            }
             if (catFilter != null || walletFilter != null) Pill("Clear", false, { catFilter = null; walletFilter = null }, leading = Icons.Rounded.Close)
         }
 
-        val list = data?.first.orEmpty()
-        val spent = list.filter { it.kind == Kind.EXPENSE }.sumOf { it.amount }
+        val list = if (who == ME || who == ALL) data?.first.orEmpty() else emptyList()
+        val catLabel = catFilter?.let { k -> cats.firstOrNull { it.key == k }?.label }
+        val other = when {
+            who == ME || walletFilter != null -> emptyList()
+            else -> theirs.filter { (who == ALL || it.person == who) && (catLabel == null || it.category.equals(catLabel, true)) }
+        }
+        val mineSpent = list.filter { it.kind == Kind.EXPENSE }.sumOf { it.amount }
+        val otherSpent = other.filter { it.kind == Kind.EXPENSE }.sumOf { it.amount }
+        val spent = mineSpent + otherSpent
         val income = list.filter { it.kind == Kind.INCOME }.sumOf { it.amount }
         Row(Modifier.fillMaxWidth().padding(horizontal = Space.page, vertical = Space.m), verticalAlignment = Alignment.CenterVertically) {
             Text(if (query.isBlank()) "Spent" else "${list.size} results", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.size(Space.s))
             Text(Money.format(spent, cur), style = MaterialTheme.typography.titleMedium.tabular, modifier = Modifier.weight(1f))
-            if (income > 0) Text("Income " + Money.format(income, cur), style = MaterialTheme.typography.bodyMedium.tabular, color = LocalSemantic.current.income)
+            if (who == ALL && otherSpent > 0) Text("You ${Money.format(mineSpent, cur)} · Others ${Money.format(otherSpent, cur)}", style = MaterialTheme.typography.bodySmall.tabular,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else if (income > 0) Text("Income " + Money.format(income, cur), style = MaterialTheme.typography.bodyMedium.tabular, color = LocalSemantic.current.income)
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
         when {
             data == null -> Unit
-            list.isEmpty() && (query.isNotBlank() || catFilter != null || walletFilter != null) ->
+            list.isEmpty() && other.isEmpty() && (query.isNotBlank() || catFilter != null || walletFilter != null) ->
                 EmptyState(Icons.Rounded.SearchOff, "Nothing matches", "Try another word or clear the filters.", action = "Clear filters",
                     onAction = { query = ""; catFilter = null; walletFilter = null })
-            list.isEmpty() -> EmptyState(Icons.AutoMirrored.Rounded.ReceiptLong, "No entries in ${Periods.monthLabel(ym)}", "Entries you add will show up here, newest first.")
+            list.isEmpty() && other.isEmpty() -> EmptyState(Icons.AutoMirrored.Rounded.ReceiptLong, "No entries in ${Periods.monthLabel(ym)}", "Entries you add will show up here, newest first.")
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = pad.calculateBottomPadding() + 88.dp)) {
-                val groups = list.groupBy { Periods.date(it.ts) }
+                // your entries and (Together) the others' merged by time; theirs are labelled and read-only
+                val merged: List<Any> = (list + other).sortedByDescending { if (it is com.dyk.rattle.data.Expense) it.ts else (it as Repo.PartnerRow).ts }
+                fun tsOf(x: Any) = if (x is com.dyk.rattle.data.Expense) x.ts else (x as Repo.PartnerRow).ts
+                fun spendOf(x: Any) = if (x is com.dyk.rattle.data.Expense) (if (x.kind == Kind.EXPENSE) x.amount else 0) else (x as Repo.PartnerRow).let { if (it.kind == Kind.EXPENSE) it.amount else 0 }
+                val groups = merged.groupBy { Periods.date(tsOf(it)) }
                 groups.forEach { (day, rows) ->
                     item(key = "h$day") {
                         Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = Space.page, vertical = Space.s)) {
-                            Text(Periods.dayLabel(rows.first().ts), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                            Text(Money.format(rows.filter { it.kind == Kind.EXPENSE }.sumOf { it.amount }, cur), style = MaterialTheme.typography.labelLarge.tabular,
+                            Text(Periods.dayLabel(tsOf(rows.first())), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                            Text(Money.format(rows.sumOf { spendOf(it) }, cur), style = MaterialTheme.typography.labelLarge.tabular,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    items(rows, key = { "${it.id}-${it.updatedAt}" }) { e ->
-                        SwipeRow(e, onDelete = { scope.launch { val d = withContext(Dispatchers.IO) { Repo.delete(e) }; app.deleted(d) } }) {
-                            ExpenseRow(e, data!!.second, data!!.third, cur, onClick = { app.open(e) }, showDay = query.isNotBlank(),
-                                modifier = Modifier.background(MaterialTheme.colorScheme.background))
-                        }
+                    items(rows, key = { if (it is com.dyk.rattle.data.Expense) "${it.id}-${it.updatedAt}" else "p-" + (it as Repo.PartnerRow).uuid }) { x ->
+                        if (x is com.dyk.rattle.data.Expense) {
+                            SwipeRow(x, onDelete = { scope.launch { val d = withContext(Dispatchers.IO) { Repo.delete(x) }; app.deleted(d) } }) {
+                                ExpenseRow(x, data!!.second, data!!.third, cur, onClick = { app.open(x) }, showDay = query.isNotBlank(),
+                                    modifier = Modifier.background(MaterialTheme.colorScheme.background))
+                            }
+                        } else PartnerEntryRow(x as Repo.PartnerRow, cur)
                     }
                 }
             }
         }
+    }
+}
+
+private const val ME = "\u0000me"
+private const val ALL = "\u0000all"
+
+/** Someone else's entry (Together): labelled with their name, read-only. */
+@Composable
+private fun PartnerEntryRow(r: Repo.PartnerRow, cur: String) {
+    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)).padding(horizontal = Space.page, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(36.dp).background(MaterialTheme.colorScheme.secondaryContainer, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+            Text(r.person.take(1).uppercase(), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+        Spacer(Modifier.size(Space.m))
+        Column(Modifier.weight(1f)) {
+            Text(r.note.ifBlank { r.category.ifBlank { "Entry" } }, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+            Text(listOf(r.person, r.category.takeIf { r.note.isNotBlank() }.orEmpty(), Periods.time(r.ts)).filter { it.isNotBlank() }.joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+        Text((if (r.kind == Kind.INCOME) "+" else "") + Money.format(r.amount, cur), style = MaterialTheme.typography.bodyLarge.tabular)
     }
 }
 
